@@ -30,11 +30,16 @@ which relics are worth cracking, what your items sell for on warframe.market and
 Origin System right now. While you play, an overlay shows the fissure rewards with their platinum and
 ducat value – right inside the game.
 
-> [!TIP]
-> **New in 0.3.0 – the biggest update so far:** invasions, Darvo's deal, The Circuit, Deep and Temporal
-> Archimedea and events in the world state · relic counts next to every fissure · a customizable home page ·
-> toasts, more <kbd>Ctrl</kbd>+<kbd>K</kbd> actions and table export. Full support for **Update 45: The Tau**.
-> [Release notes →](https://github.com/TvMerlinTv/Cephalon-Merlin/releases/latest)
+## ✦ What's new in 0.3.0
+
+The biggest update so far – with full support for **Update 45: The Tau**.
+
+- **World state:** invasions, Darvo's deal, The Circuit, Deep and Temporal Archimedea and events
+- **Fissures:** how many relics you own for every running fissure
+- **Home page:** hide and reorder every card, plus a new “This week” card
+- **Quality of life:** notifications for valuable invasions, more <kbd>Ctrl</kbd>+<kbd>K</kbd> actions, copy lists as a table, back navigation with <kbd>Alt</kbd>+<kbd>←</kbd>
+
+[Full release notes →](https://github.com/TvMerlinTv/Cephalon-Merlin/releases/latest)
 
 ## ✦ Features
 
