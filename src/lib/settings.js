@@ -30,6 +30,7 @@ export const DEFAULTS = {
   notifyBaroDucats: true,
   notifySortie: false,
   notifyArchon: false,
+  notifyInvasions: false,
   notifyFoundry: true,
   notifyPriceAlerts: true,
   priceAlertMinutes: 10,

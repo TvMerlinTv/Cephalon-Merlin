@@ -1,5 +1,8 @@
 // Bausteine für Timer-Panel und Weltstatus-Seite: Zyklen, Baro, Spalten, Sortie/Archon/Nightwave.
-import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
+import { createEffect, createMemo, createResource, createSignal, For, Show } from 'solid-js';
+import { game } from '../lib/game.js';
+import { loadRelicDb } from '../lib/gamedb.js';
+import '../world-extras.css';
 import { Dynamic } from 'solid-js/web';
 import { Infinity as All, ChevronUp, ChevronsUp, Rocket, ChevronDown, ChevronRight, Swords, Skull, Radio, Check, Gem } from 'lucide-solid';
 import { world, now, countdown, isLive, checks, toggleRound, toggleChallenge, pruneChallenges } from '../lib/world.js';
@@ -79,6 +82,22 @@ const MODES = [
 
 export function Fissures() {
   const [mode, setMode] = createSignal(load('cm.fissures.mode', 'normal'));
+  // Eigene Relikte pro Ära (Omnia nimmt jede Ära)
+  const [relicDb] = createResource(
+    () => !!game.inventory,
+    () => loadRelicDb().catch(() => null),
+  );
+  const owned = createMemo(() => {
+    const out = {};
+    const inv = game.inventory?.relics;
+    if (!inv || !relicDb()) return out;
+    for (const r of relicDb().relics) {
+      const n = Object.values(inv[r.id] ?? {}).reduce((a, b) => a + b, 0);
+      if (n) out[r.tier] = (out[r.tier] ?? 0) + n;
+    }
+    out.Omnia = ['Lith', 'Meso', 'Neo', 'Axi'].reduce((a, k) => a + (out[k] ?? 0), 0);
+    return out;
+  });
   const pick = (m) => {
     setMode(m);
     save('cm.fissures.mode', m);
@@ -110,7 +129,14 @@ export function Fissures() {
         <For each={byTier()}>
           {([tier, items]) => (
             <div class="fissure-tier">
-              <RelicIcon tier={tier} size={30} />
+              <span class="fissure-icon">
+                <RelicIcon tier={tier} size={30} />
+                <Show when={game.inventory && relicDb()}>
+                  <small class="fissure-owned" classList={{ has: (owned()[tier] ?? 0) > 0 }} title={t('Eigene Relikte dieser Ära')}>
+                    ×{owned()[tier] ?? 0}
+                  </small>
+                </Show>
+              </span>
               <ul>
                 <For each={items}>
                   {(f) => (

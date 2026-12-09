@@ -1,4 +1,5 @@
-//! Item-Datenbanken aus WFCD/warframe-items (Open Source), 7 Tage im Datenordner zwischengespeichert:
+//! Item-Datenbanken aus WFCD/warframe-items (Open Source), im Datenordner zwischengespeichert und neu
+//! gebaut, sobald es eine neuere Datenversion gibt (datasrc.rs) – spätestens nach 7 Tagen:
 //! - Mastery-Datenbank: alle meisterbaren Items mit Bauteilen und Fundorten
 //! - Relikt-Datenbank: Inhalt und Drop-Chancen pro Veredelungsstufe
 //! - Sammelpreise (warframestat.us / WFInfo): Durchschnittspreis pro Item-Name, 1 Stunde
@@ -10,7 +11,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tokio::sync::Mutex;
 
-const CDN: &str = "https://cdn.jsdelivr.net/npm/@wfcd/items/data/json/";
+/// Adresse der Item-Daten in einer festen Version (jsDelivr liefert feste Versionen sofort aktuell aus).
+fn cdn(version: &str) -> String {
+    format!("https://cdn.jsdelivr.net/npm/{}@{version}/data/json/", crate::datasrc::ITEMS.0)
+}
 const IMG: &str = "https://cdn.warframestat.us/img/";
 const TTL_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 // 6: Rohstoffe mit Beschreibung und Fundorten (für das Material-Info-Fenster)
@@ -42,11 +46,15 @@ fn read_cached(file: &Path) -> Option<Value> {
 /// Gemeinsamer Ablauf: Cache (Version + Alter), sonst neu bauen, offline notfalls alter Cache.
 async fn cached_or_build<F, Fut>(slot: &Mutex<Option<Value>>, file: PathBuf, version: i64, force: bool, build: F) -> Result<Value, String>
 where
-    F: FnOnce() -> Fut,
+    F: FnOnce(String) -> Fut,
     Fut: std::future::Future<Output = Result<Value, String>>,
 {
     let mut g = slot.lock().await;
-    let ok = |v: &Value| v["version"].as_i64() == Some(version) && now_ms() - v["builtAt"].as_i64().unwrap_or(0) < TTL_MS;
+    // Neu bauen, wenn es neuere Daten gibt (z. B. nach einem Warframe-Update) – oder nach 7 Tagen
+    let source = crate::datasrc::latest(crate::datasrc::ITEMS).await;
+    let ok = |v: &Value| {
+        v["version"].as_i64() == Some(version) && v["source"].as_str() == Some(source.as_str()) && now_ms() - v["builtAt"].as_i64().unwrap_or(0) < TTL_MS
+    };
     if !force {
         if let Some(v) = g.as_ref().filter(|v| ok(v)) {
             return Ok(v.clone());
@@ -59,8 +67,11 @@ where
             }
         }
     }
-    match build().await {
-        Ok(db) => {
+    match build(source.clone()).await {
+        Ok(mut db) => {
+            if let Some(o) = db.as_object_mut() {
+                o.insert("source".into(), json!(source));
+            }
             let text = db.to_string();
             let _ = crate::paths::write_atomic(&file, &text);
             *g = Some(db.clone());
@@ -128,12 +139,13 @@ fn img(name: &Value) -> Value {
     name.as_str().map(|n| json!(format!("{IMG}{n}"))).unwrap_or(Value::Null)
 }
 
-async fn build_mastery() -> Result<Value, String> {
+async fn build_mastery(source: String) -> Result<Value, String> {
+    let cdn = cdn(&source);
     let urls: Vec<String> = ["Components", "Resources", "Misc"]
         .iter()
         .map(|f| f.to_string())
         .chain(CATEGORIES.iter().map(|c| c.0.to_string()))
-        .map(|f| format!("{CDN}{f}.json"))
+        .map(|f| format!("{cdn}{f}.json"))
         .collect();
     let results = futures_join_all(urls.into_iter().map(|u| async move { get_json(&u).await }).collect()).await;
     let mut lists = Vec::new();
@@ -287,8 +299,8 @@ fn assemble_relics(list: &Value) -> Value {
 }
 
 pub async fn relics(data: &Path, force: bool) -> Result<Value, String> {
-    cached_or_build(&RELICS, cache_file(data, "relic-db.json"), RELIC_VERSION, force, || async {
-        let list = get_json(&format!("{CDN}Relics.json")).await?;
+    cached_or_build(&RELICS, cache_file(data, "relic-db.json"), RELIC_VERSION, force, |source| async move {
+        let list = get_json(&format!("{}Relics.json", cdn(&source))).await?;
         tauri::async_runtime::spawn_blocking(move || assemble_relics(&list)).await.map_err(|e| e.to_string())
     })
     .await
@@ -337,8 +349,9 @@ pub async fn bulk_prices(data: &Path) -> Result<Value, String> {
 fn dump() {
     let out = PathBuf::from(std::env::var("CMRS_OUT").unwrap());
     tauri::async_runtime::block_on(async {
-        std::fs::write(out.join("mastery-rs.json"), build_mastery().await.unwrap().to_string()).unwrap();
-        let list = get_json(&format!("{CDN}Relics.json")).await.unwrap();
+        let source = crate::datasrc::latest(crate::datasrc::ITEMS).await;
+        std::fs::write(out.join("mastery-rs.json"), build_mastery(source.clone()).await.unwrap().to_string()).unwrap();
+        let list = get_json(&format!("{}Relics.json", cdn(&source))).await.unwrap();
         std::fs::write(out.join("relic-rs.json"), assemble_relics(&list).to_string()).unwrap();
     });
 }

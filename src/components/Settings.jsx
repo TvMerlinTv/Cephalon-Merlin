@@ -424,6 +424,8 @@ function Notifications() {
         <h4>{t('Sortie & Archon-Jagd')}</h4>
         {box('notifySortie', 'Neue Sortie ist da')}
         {box('notifyArchon', 'Neue Archon-Jagd ist da')}
+        <h4>{t('Invasionen')}</h4>
+        {box('notifyInvasions', 'Invasion mit wertvoller Belohnung (Katalysator, Reaktor, Forma, Adapter, Waffenteile)')}
         <h4>{t('Foundry')}</h4>
         {box('notifyFoundry', 'Foundry fertig')}
         <h4>{t('Preis-Alarme')}</h4>

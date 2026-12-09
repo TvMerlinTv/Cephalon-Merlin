@@ -47,36 +47,41 @@ describe('Riven', () => {
   };
   const riven = (buffs, curses = []) => ({ type: 'LotusRifle', compat: '/Lotus/Weapons/Rifle', polarity: 'AP_ATTACK', buffs, curses });
 
-  it('2 Buffs ohne Curse: Krit-Chance bei Disposition 1, mittlerer Wurf = 150 % × 0,99', () => {
+  it('2 Buffs ohne Curse: Krit-Chance bei Disposition 1,2 (seit 44.1.3 für alle), mittlerer Wurf = 150 % × 1,2 × 0,99', () => {
     const r = describeRiven(riven([{ tag: 'WeaponCritChanceMod', roll: 0.5 }, { tag: 'WeaponDamageAmountMod', roll: 0.5 }]), meta);
-    expect(r.stats[0].text).toBe('+148.5%');
+    expect(r.stats[0].text).toBe('+178.2%');
+    expect(r.disposition).toBe(1.2);
     expect(r.polarityName).toBe('Madurai');
-    expect(r.dots).toBe(3);
     expect(r.quality).toBeCloseTo(0.5, 9);
   });
 
   it('2 Buffs + Curse: Buffs × 1,2375, Curse × 0,495 und negativ', () => {
     const r = describeRiven(riven([{ tag: 'WeaponCritChanceMod', roll: 0.5 }, { tag: 'WeaponDamageAmountMod', roll: 0.5 }], [{ tag: 'WeaponCritChanceMod', roll: 0.5 }]), meta);
-    expect(r.stats[0].text).toBe('+185.6%');
-    expect(r.stats[2].text).toBe('−74.2%');
+    expect(r.stats[0].text).toBe('+222.7%'); // 150 × 1,2 × 1,2375 = 222,75 (Basis 0,016666…)
+    expect(r.stats[2].text).toBe('−89.1%'); // 150 × 1,2 × 0,495
     expect(r.stats[2].curse).toBe(true);
   });
 
   it('Wurf 0 / 1 = −10 % / +10 %', () => {
     const lo = describeRiven(riven([{ tag: 'WeaponCritChanceMod', roll: 0 }, { tag: 'WeaponDamageAmountMod', roll: 1 }]), meta);
-    expect(lo.stats[0].text).toBe('+133.6%'); // 148,5 × 0,9
-    expect(lo.stats[1].text).toBe('+179.7%'); // 0,018333 × 90 × 0,99 × 1,1
+    expect(lo.stats[0].text).toBe('+160.4%'); // 178,2 × 0,9
+    expect(lo.stats[1].text).toBe('+215.6%'); // 0,018333 × 90 × 1,2 × 0,99 × 1,1
   });
 
   it('Fraktionsschaden als Multiplikator', () => {
     const r = describeRiven(riven([{ tag: 'WeaponFactionDamageCorpus', roll: 1 }, { tag: 'WeaponDamageAmountMod', roll: 0.5 }]), meta);
-    expect(r.stats[0].text).toBe('x1.49'); // 1 + 0,005 × 90 × 0,99 × 1,1
+    expect(r.stats[0].text).toBe('x1.59'); // 1 + 0,005 × 90 × 1,2 × 0,99 × 1,1
   });
 
-  it('ohne Disposition kein Wert, aber kein Absturz', () => {
+  it('Impact, Puncture und Slash zählen seit Update 45 ×1,5', () => {
+    const r = describeRiven(riven([{ tag: 'WeaponSlashDamageMod', roll: 0.5 }, { tag: 'WeaponCritChanceMod', roll: 0.5 }]), meta);
+    expect(r.stats[0].text).toBe('+213.8%'); // 0,013333 × 90 × 1,2 × 0,99 × 1,5
+  });
+
+  it('unbekannte Waffe: Werte trotzdem, nur ohne Namen', () => {
     const r = describeRiven({ ...riven([{ tag: 'WeaponCritChanceMod', roll: 0.5 }]), compat: '/Lotus/Unbekannt' }, meta);
-    expect(r.stats[0].text).toBe('?');
-    expect(r.dots).toBe(0);
+    expect(r.stats[0].text).not.toBe('?');
+    expect(r.slug).toBe(null);
   });
 
   it('Dispositions-Punkte an den Grenzen', () => {
@@ -345,7 +350,7 @@ describe('Diagnose', () => {
 });
 
 // ---------- Checkliste und Baros Angebot ----------
-import { periodKey, nextReset, isDone, toggled } from './checklist.js';
+import { periodKey, nextReset, isDone, toggled, clean as cleanChecklist, DEFAULT_TASKS } from './checklist.js';
 import { baroOffer, prettyId } from './baro.js';
 
 describe('Checkliste', () => {
@@ -393,5 +398,45 @@ describe('Baros Angebot', () => {
     expect(o[1].known).toBe(false);
     expect(o[2].owned).toBe(1);
     expect(baroOffer(undefined, byRef, null, null)).toEqual([]);
+  });
+});
+
+describe('Checkliste: neue Vorschläge nach einem Warframe-Update', () => {
+  it('bietet neue Vorschläge einmal an, gelöschte kommen nicht wieder', () => {
+    const old = { tasks: [{ id: 'd-focus', kind: 'daily', text: 'Fokus' }, { id: 'x-own', kind: 'weekly', text: 'Eigenes', own: true }], done: {} };
+    const a = cleanChecklist(old);
+    expect(a.tasks.map((t) => t.id)).toEqual(['d-focus', 'x-own', 'w-catulast']);
+    expect(a.seen).toEqual(DEFAULT_TASKS.map((t) => t.id));
+    const removed = { ...a, tasks: a.tasks.filter((t) => t.id !== 'w-catulast') };
+    expect(cleanChecklist(removed).tasks.map((t) => t.id)).toEqual(['d-focus', 'x-own']);
+    expect(cleanChecklist(null).tasks).toEqual(DEFAULT_TASKS);
+  });
+});
+
+describe('Diagnose: Datenstand', () => {
+  it('zeigt die Datenversionen, wenn bekannt', () => {
+    const d = { version: '0.2.5', webview: '1', game: true, log: null, writable: true, net: { online: true }, market: { ok: true, ms: 100 }, relicDb: true, data: { items: '1.1276.60', worldstate: '3.22.0' } };
+    const rows = diagnose(d, { syncedAt: null, syncError: null, worldAt: null, worldOffline: false, now: 0 });
+    const row = rows.find((r) => r.id === 'sources');
+    expect(row.vars).toEqual({ i: '1.1276.60', w: '3.22.0' });
+    expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+  });
+});
+
+import { fissureTiers } from './world.js';
+
+describe('Laufende Spalten', () => {
+  const at = Date.parse('2026-12-10T12:00:00Z');
+  const f = (tier, extra = {}) => ({ tier, expiry: '2026-12-10T13:00:00Z', ...extra });
+  it('Omnia zählt für Lith bis Axi, nicht für Requiem', () => {
+    const s = fissureTiers([f('Omnia')], at);
+    expect([...s].sort()).toEqual(['Axi', 'Lith', 'Meso', 'Neo', 'Omnia']);
+  });
+  it('Void-Stürme und abgelaufene Spalten zählen nicht', () => {
+    const s = fissureTiers([f('Neo', { isStorm: true }), f('Axi', { expiry: '2026-12-10T11:00:00Z' }), f('Requiem')], at);
+    expect([...s]).toEqual(['Requiem']);
+  });
+  it('ohne Weltstatus leer', () => {
+    expect(fissureTiers(undefined, at).size).toBe(0);
   });
 });

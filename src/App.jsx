@@ -12,6 +12,8 @@ import TimerPanel from './components/TimerPanel.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import Welcome from './components/Welcome.jsx';
 import ItemDetails from './components/ItemDetails.jsx';
+import Toasts from './components/Toasts.jsx';
+import WhatsNew, { NEWS_VERSION } from './components/WhatsNew.jsx';
 import Home from './pages/Home.jsx';
 import Help from './pages/Help.jsx';
 import Inventory from './pages/Inventory.jsx';
@@ -31,6 +33,7 @@ import { visibleNav } from './lib/nav.js';
 import { syncGame } from './lib/game.js';
 import { useTheme } from './lib/theme.js';
 import './magic.css';
+import './qol.css';
 import { t } from './lib/i18n.js';
 
 // Erster Start überhaupt: noch keine Seite gemerkt und der Dialog noch nie geschlossen
@@ -41,6 +44,13 @@ export default function App() {
   const closeWelcome = () => {
     setWelcome(false);
     save('cm.welcome.v1', true);
+    save('cm.news.seen', NEWS_VERSION); // wer neu anfängt, braucht keine Liste der Neuerungen
+  };
+  // „Was ist neu": einmal nach dem Update, nicht beim allerersten Start
+  const [news, setNews] = createSignal(!FIRST_START && load('cm.news.seen', '') !== NEWS_VERSION);
+  const closeNews = () => {
+    setNews(false);
+    save('cm.news.seen', NEWS_VERSION);
   };
   const [page, setPage] = createSignal(load('cm.page', 'home'));
   const [settingsOpen, setSettingsOpen] = createSignal(false);
@@ -54,13 +64,33 @@ export default function App() {
   useTheme();
   useBaroDucatReminder();
 
-  const go = (p) => {
+  // Verlauf für „Zurück" (Maus-Seitentaste, Alt+←)
+  const history = [];
+  const go = (p, { back = false } = {}) => {
     // Einstellungen sind ein Fenster über der aktuellen Seite
     if (p === 'settings') return setSettingsOpen(true);
+    if (p === page()) return;
+    if (!back) {
+      history.push(page());
+      if (history.length > 30) history.shift();
+    }
     setPage(p);
     save('cm.page', p);
+    document.querySelector('.content')?.scrollTo(0, 0);
+  };
+  const goBack = () => {
+    const prev = history.pop();
+    if (prev) go(prev, { back: true });
   };
   window.addEventListener('cm:navigate', (e) => go(e.detail));
+  const onMouse = (e) => {
+    if (e.button === 3) {
+      e.preventDefault();
+      goBack();
+    }
+  };
+  window.addEventListener('mouseup', onMouse);
+  onCleanup(() => window.removeEventListener('mouseup', onMouse));
   const label = () => NAV.find((n) => n.id === page())?.label ?? '';
 
   // Globale Suche (Strg+K) und ein Item-Fenster, das von überall geöffnet werden kann
@@ -75,6 +105,17 @@ export default function App() {
     } else if (ctrl && e.key === ',') {
       e.preventDefault();
       setSettingsOpen(true);
+    } else if (ctrl && e.key.toLowerCase() === 'f') {
+      // Suchfeld der aktuellen Seite (falls sie eins hat)
+      const input = document.querySelector('.content .search input');
+      if (input) {
+        e.preventDefault();
+        input.focus();
+        input.select();
+      }
+    } else if (e.altKey && !e.ctrlKey && e.key === 'ArrowLeft') {
+      e.preventDefault();
+      goBack();
     } else if (ctrl && /^[1-9]$/.test(e.key)) {
       const target = visibleNav(NAV)[Number(e.key) - 1];
       if (target) {
@@ -163,11 +204,15 @@ export default function App() {
       <Show when={welcome()}>
         <Welcome onClose={closeWelcome} />
       </Show>
+      <Show when={news() && !welcome()}>
+        <WhatsNew onClose={closeNews} />
+      </Show>
       <Show when={paletteOpen()}>
         <CommandPalette onClose={() => setPaletteOpen(false)} onNavigate={go} onItem={setDetails} />
       </Show>
       <MaterialInfo />
       <ConfirmClose />
+      <Toasts />
     </div>
   );
 }

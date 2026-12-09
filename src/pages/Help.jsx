@@ -55,7 +55,7 @@ const FAQ = [
 ];
 
 const SOURCES = [
-  { name: 'warframe.market', url: 'https://warframe.market', text: 'Preise, Riven-Auktionen, Dispositionen' },
+  { name: 'warframe.market', url: 'https://warframe.market', text: 'Preise, Riven-Auktionen, Waffennamen der Rivens' },
   { name: 'Warframe-Weltstatus (Digital Extremes)', url: 'https://www.warframe.com', text: 'Zyklen, Spalten, Void-Stürme, Baro Ki’Teer – live' },
   { name: 'WFCD / warframe-worldstate-data', url: 'https://github.com/WFCD/warframe-worldstate-data', text: 'Namen der Knoten und Missionstypen' },
   { name: 'warframestat.us', url: 'https://hub.warframestat.us', text: 'Sammelpreise (WFInfo)' },
@@ -115,6 +115,14 @@ export default function Help(props) {
               <kbd>{t('Strg')}+,</kbd>
             </dt>
             <dd>{t('Einstellungen')}</dd>
+            <dt>
+              <kbd>{t('Strg')}+F</kbd>
+            </dt>
+            <dd>{t('Suchfeld der Seite')}</dd>
+            <dt>
+              <kbd>Alt+←</kbd>
+            </dt>
+            <dd>{t('Zurück zur vorigen Seite (auch Maus-Seitentaste)')}</dd>
             <dt>
               <kbd>Esc</kbd>
             </dt>

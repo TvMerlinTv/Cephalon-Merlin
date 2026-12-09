@@ -3,6 +3,7 @@ mod alerts;
 mod autosync;
 mod backup;
 mod clipboard;
+mod datasrc;
 mod updater;
 mod db;
 mod discord;
@@ -495,6 +496,7 @@ async fn diagnostics(app: AppHandle, state: State<'_, AppState>) -> Result<Value
         "market": match market { Ok(_) => json!({ "ok": true, "ms": market_ms }), Err(e) => json!({ "ok": false, "error": e.message }) },
         "overlay": app.get_webview_window("overlay").is_some(),
         "relicDb": state.data.join("cache").join("relic-db.json").is_file(),
+        "data": datasrc::known(),
     }))
 }
 

@@ -54,7 +54,7 @@ pub fn parse(text: &str) -> Result<Value, String> {
     if v["app"] != MARKER {
         return Err("Das ist keine Sicherung von Cephalon Merlin".into());
     }
-    if v["format"].as_u64().is_none_or(|f| f > FORMAT) {
+    if v["format"].as_u64().map_or(true, |f| f > FORMAT) {
         return Err("Die Sicherung stammt aus einer neueren Version – bitte erst aktualisieren".into());
     }
     Ok(v)

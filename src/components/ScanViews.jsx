@@ -105,7 +105,9 @@ export function RewardsPanel(props) {
 
 /** Die besten eigenen Relikte einer Ära ("6x Lith A12 Intact"). */
 function Recommended(props) {
-  const rec = () => props.ri.recommend({ squad: props.squad, tier: props.era, limit: 6 });
+  // Omnia-Spalte: jedes Relikt passt
+  const omnia = () => props.era === 'Omnia';
+  const rec = () => props.ri.recommend({ squad: props.squad, tier: omnia() ? null : props.era, limit: 6 });
   return (
     <>
       <div class="rec-head">
@@ -115,7 +117,7 @@ function Recommended(props) {
           </Show>{' '}
           {rec().total}
         </span>
-        <b>{props.era ? t('Beste {era}-Relikte', { era: props.era }) : t('Empfohlene Relikte')}</b>
+        <b>{omnia() ? t('Beste Relikte für die Omnia-Spalte') : props.era ? t('Beste {era}-Relikte', { era: props.era }) : t('Empfohlene Relikte')}</b>
         <span class="muted small">{t('{n}er-Squad', { n: props.squad })}</span>
       </div>
       <div class="rec-grid">
@@ -144,7 +146,7 @@ function Recommended(props) {
           )}
         </For>
         <Show when={rec().list.length === 0}>
-          <div class="muted small">{props.era ? t('Keine {era}-Relikte im Inventar.', { era: props.era }) : t('Keine Relikte im Inventar.')}</div>
+          <div class="muted small">{props.era && !omnia() ? t('Keine {era}-Relikte im Inventar.', { era: props.era }) : t('Keine Relikte im Inventar.')}</div>
         </Show>
       </div>
     </>

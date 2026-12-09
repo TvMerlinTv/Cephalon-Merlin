@@ -2,7 +2,8 @@
 // Der Sync selbst läuft im Rust-Teil; jedes Fenster bekommt das Ergebnis per Ereignis.
 import { createStore, reconcile } from 'solid-js/store';
 import { call, isTauri, on } from './ipc.js';
-import { errText } from './i18n.js';
+import { errText, t } from './i18n.js';
+import { toast } from './toast.js';
 
 const [game, setGame] = createStore({ inventory: null, syncing: false, error: null });
 export { game };
@@ -22,12 +23,17 @@ if (isTauri) {
 }
 
 async function run(cmd) {
+  if (game.syncing) return; // läuft schon (z. B. F5 doppelt gedrückt)
   setGame({ syncing: true, error: null });
   try {
     const inv = await call(cmd);
-    if (inv) setGame('inventory', reconcile(inv));
+    if (inv) {
+      setGame('inventory', reconcile(inv));
+      toast(t(cmd === 'game_import' ? 'Inventar importiert' : 'Inventar aktualisiert'));
+    }
   } catch (e) {
     setGame('error', e.message ?? String(e));
+    toast(errText(e), 'err');
   } finally {
     setGame('syncing', false);
   }

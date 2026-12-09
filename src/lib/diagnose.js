@@ -43,6 +43,8 @@ export function diagnose(d, ctx) {
 
   add('data', 'Datenordner', d.writable ? 'ok' : 'bad', d.writable ? 'Beschreibbar.' : 'Nicht beschreibbar – Einstellungen können nicht gespeichert werden.');
   add('relics', 'Relikt-Datenbank', d.relicDb ? 'ok' : 'warn', d.relicDb ? 'Vorhanden.' : 'Noch nicht geladen – wird beim ersten Öffnen einer Relikt-Seite geholt.');
+  if (d.data?.items || d.data?.worldstate)
+    add('sources', 'Datenstand', 'ok', 'Items {i} · Weltstatus-Namen {w} – neuere Stände werden automatisch geladen.', { i: d.data.items ?? '?', w: d.data.worldstate ?? '?' });
   return rows;
 }
 

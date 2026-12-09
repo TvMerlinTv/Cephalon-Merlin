@@ -11,19 +11,10 @@ import { RIVEN_TYPES, RAW_LABELS, loadRivenMeta, describeRiven, challengeText, n
 
 const SORTS = [
   { id: 'weapon', label: 'Waffe' },
-  { id: 'disposition', label: 'Disposition' },
   { id: 'quality', label: 'Würfelglück' },
   { id: 'rerolls', label: 'Umgewürfelt' },
 ];
 const VIEW_KEY = 'cm.rivens.view.v1';
-
-function Dots(props) {
-  return (
-    <span class="rv-dots" aria-label={`${props.n}/5`}>
-      <For each={[1, 2, 3, 4, 5]}>{(i) => <i classList={{ on: i <= props.n }} />}</For>
-    </span>
-  );
-}
 
 function StatLine(props) {
   const s = props.s;
@@ -50,7 +41,6 @@ function RivenCard(props) {
           <strong>{r().weapon ?? t('Unbekannt')}</strong>
           <small>{t(r().typeLabel)}</small>
         </div>
-        <Dots n={r().dots} />
       </div>
       <ul class="rv-stats">
         <For each={r().stats}>{(s) => <StatLine s={s} />}</For>
@@ -204,12 +194,11 @@ function Detail(props) {
         <div>
           <strong>{r().weapon ?? t('Unbekannt')}</strong>
           <small>
-            {t(r().typeLabel)} · {t('Disposition')} {r().disposition?.toFixed(2) ?? '?'}
+            {t(r().typeLabel)}
           </small>
         </div>
-        <Dots n={r().dots} />
       </div>
-      <p class="muted rv-note">{t('Werte bei Rang 8 (maximal)')}</p>
+      <p class="muted rv-note">{t('Werte bei Rang 8 (maximal). Seit Hotfix 44.1.3 rollen alle Rivens gleich stark (Disposition 1,2), Impact, Puncture und Slash seit Update 45 ×1,5.')}</p>
       <ul class="rv-stats big">
         <For each={r().stats}>{(s) => <StatLine s={s} />}</For>
       </ul>
@@ -254,7 +243,6 @@ export default function Rivens() {
     const q = query().trim().toLowerCase();
     const sorters = {
       weapon: (a, b) => (a.weapon ?? '').localeCompare(b.weapon ?? ''),
-      disposition: (a, b) => (b.disposition ?? 0) - (a.disposition ?? 0),
       quality: (a, b) => (b.quality ?? 0) - (a.quality ?? 0),
       rerolls: (a, b) => b.rerolls - a.rerolls,
     };
@@ -314,7 +302,7 @@ export default function Rivens() {
               <HoverSearch value={query()} onChange={setQuery} />
             </div>
             <Show when={meta.error}>
-              <p class="err">{t('warframe.market nicht erreichbar – Werte ohne Disposition.')}</p>
+              <p class="err">{t('warframe.market nicht erreichbar – ohne Waffennamen und Preise.')}</p>
             </Show>
             <Show when={list().length === 0}>
               <div class="empty">{t('Nichts gefunden.')}</div>

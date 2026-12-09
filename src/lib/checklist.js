@@ -39,25 +39,43 @@ export const DEFAULT_TASKS = [
   { id: 'w-kahl', kind: 'weekly', text: 'Kahl-Mission' },
   { id: 'w-ayatan', kind: 'weekly', text: 'Ayatan-Schatzsuche bei Maroo' },
   { id: 'w-teshin', kind: 'weekly', text: 'Teshins Steel-Essence-Angebot' },
+  // Update 45 (Tau): Catulast verkauft 3 Aya-Bündel pro Woche gegen Distilled Lashali
+  { id: 'w-catulast', kind: 'weekly', text: 'Catulast: Aya-Bündel (Distilled Lashali)' },
 ];
+// Vorschläge der ersten Version – wer eine Liste aus dieser Zeit hat, bekommt neue Vorschläge dazu
+const FIRST_DEFAULTS = ['d-standing', 'd-focus', 'd-incursions', 'w-nightwave', 'w-netracells', 'w-circuit', 'w-kahl', 'w-ayatan', 'w-teshin'];
 
 const MAX_TASKS = 40;
-const clean = (stored) => {
-  const tasks = Array.isArray(stored?.tasks)
-    ? stored.tasks.filter((t) => t && typeof t.id === 'string' && typeof t.text === 'string' && (t.kind === 'daily' || t.kind === 'weekly')).slice(0, MAX_TASKS)
-    : DEFAULT_TASKS;
-  return { tasks, done: stored?.done && typeof stored.done === 'object' ? stored.done : {} };
-};
+/**
+ * Gespeicherte Liste prüfen. Neue Vorschläge (z. B. nach einem Warframe-Update) kommen einmal dazu;
+ * `seen` merkt sich, welche schon angeboten wurden – was du gelöscht hast, kommt nicht wieder.
+ */
+export function clean(stored) {
+  if (!Array.isArray(stored?.tasks)) return { tasks: DEFAULT_TASKS, done: {}, seen: DEFAULT_TASKS.map((t) => t.id) };
+  const tasks = stored.tasks.filter((t) => t && typeof t.id === 'string' && typeof t.text === 'string' && (t.kind === 'daily' || t.kind === 'weekly')).slice(0, MAX_TASKS);
+  const seen = new Set(Array.isArray(stored.seen) ? stored.seen : FIRST_DEFAULTS);
+  for (const d of DEFAULT_TASKS) if (!seen.has(d.id) && !tasks.some((t) => t.id === d.id) && tasks.length < MAX_TASKS) tasks.push(d);
+  return { tasks, done: stored.done && typeof stored.done === 'object' ? stored.done : {}, seen: DEFAULT_TASKS.map((t) => t.id) };
+}
 
 const [checklist, setStore] = createStore(clean(null));
 export { checklist };
-if (isTauri) call('store_get', { key: 'checklist' }).then((s) => s && setStore(reconcile(clean(s)))).catch(() => {});
+if (isTauri)
+  call('store_get', { key: 'checklist' })
+    .then((s) => {
+      if (!s) return;
+      const next = clean(s);
+      setStore(reconcile(next));
+      // neue Vorschläge gleich mitspeichern
+      if (next.tasks.length !== s.tasks?.length || !Array.isArray(s.seen)) call('store_set', { key: 'checklist', value: next }).catch(() => {});
+    })
+    .catch(() => {});
 
 function set(next) {
   setStore(reconcile(next));
   if (isTauri) call('store_set', { key: 'checklist', value: next }).catch(() => {});
 }
-const snapshot = () => ({ tasks: checklist.tasks.map((t) => ({ ...t })), done: { ...checklist.done } });
+const snapshot = () => ({ tasks: checklist.tasks.map((t) => ({ ...t })), done: { ...checklist.done }, seen: [...(checklist.seen ?? [])] });
 
 export const toggleTask = (task) => set(toggled(snapshot(), task, Date.now()));
 export function addTask(kind, text) {
@@ -71,6 +89,6 @@ export function removeTask(id) {
   const s = snapshot();
   const done = { ...s.done };
   delete done[id];
-  set({ tasks: s.tasks.filter((t) => t.id !== id), done });
+  set({ ...s, tasks: s.tasks.filter((t) => t.id !== id), done });
 }
-export const resetTasks = () => set({ tasks: DEFAULT_TASKS, done: {} });
+export const resetTasks = () => set({ tasks: DEFAULT_TASKS, done: {}, seen: DEFAULT_TASKS.map((t) => t.id) });

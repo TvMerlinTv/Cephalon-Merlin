@@ -34,6 +34,7 @@ pub fn defaults() -> Value {
         "notifyBaroDucats": true,
         "notifySortie": false,
         "notifyArchon": false,
+        "notifyInvasions": false,
         "notifyFoundry": true,
         "notifyPriceAlerts": true,
         "priceAlertMinutes": 10,

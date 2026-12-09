@@ -10,12 +10,13 @@ import { spareParts, spareSets, wtsMessages, copyToClipboard, CHAT_LIMIT } from 
 import { tradeTip } from '../lib/today.js';
 import { load, save } from '../lib/ipc.js';
 import { Plat, Ducat } from '../components/Icons.jsx';
-import { t , errText } from '../lib/i18n.js';
+import { t, num, errText } from '../lib/i18n.js';
+import { toast } from '../lib/toast.js';
 import PriceAlerts from './PriceAlerts.jsx';
 import { alerts } from '../lib/priceAlerts.js';
 import './trade.css';
 
-const fmt = (n) => Math.round(n).toLocaleString('de-DE');
+const fmt = (n) => num(Math.round(n));
 
 function useTradeData() {
   const [db] = createResource(() => loadMasteryDb());
@@ -304,7 +305,12 @@ function SellTab(props) {
   const chosen = () => rows().filter((r) => selected().has(r.key) && r.price != null).sort(SORTS.price.fn);
   const sum = () => chosen().reduce((s, r) => s + r.price * r.qty, 0);
   const copy = async (text, i) => {
-    await copyToClipboard(text).catch(() => {});
+    const ok = await copyToClipboard(text).then(
+      () => true,
+      () => false,
+    );
+    toast(ok ? t('Kopiert – im Trade-Chat mit Strg+V einfügen') : t('Zwischenablage nicht verfügbar'), ok ? 'ok' : 'err');
+    if (!ok) return;
     setCopied(i);
     setTimeout(() => setCopied((c) => (c === i ? null : c)), 1500);
   };
@@ -444,6 +450,16 @@ function SellTab(props) {
         </div>
       </Show>
       <div class="totals trd-sellbar">
+        <Show when={Object.keys(edits()).length}>
+          <button class="link-btn" onClick={() => setEdits({})} title={t('Eigene Preise verwerfen und wieder die Marktpreise nehmen')}>
+            {t('Preise zurücksetzen')}
+          </button>
+        </Show>
+        <Show when={selected().size}>
+          <button class="link-btn" onClick={() => setSelected(new Set())}>
+            {t('Auswahl aufheben')}
+          </button>
+        </Show>
         <span>{t('{n} ausgewählt', { n: chosen().length })}</span>
         <span>
           {fmt(sum())} <Plat />

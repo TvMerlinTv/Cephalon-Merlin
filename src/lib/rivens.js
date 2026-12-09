@@ -1,6 +1,8 @@
 // Riven-Mods: Werte aus dem UpgradeFingerprint ausrechnen und mit warframe.market verknüpfen.
 // Wert bei Max-Rang = Basis × 90 × Disposition × Stat-Faktor × (0,9 … 1,1 je nach Würfelwurf).
-// Basiswerte aus dem Public Export (rivenData.json), Dispositionen von warframe.market (Rust-Cache, 24 h).
+// Basiswerte aus dem Public Export (rivenData.json).
+// Seit Hotfix 44.1.3 (Okt. 2026) gibt es keine Waffen-Dispositionen mehr: jeder Riven rollt wie Disposition 1,2.
+// Seit Update 45 (Tau, Dez. 2026) zählen Impact/Puncture/Slash auf Rivens ×1,5.
 import { call } from './ipc.js';
 import DATA from './rivenData.json';
 
@@ -28,7 +30,13 @@ export const spentKuva = (rerolls) => Array.from({ length: rerolls }, (_, i) => 
 const FACTORS = { 20: [0.99, 0], 21: [1.2375, 0.495], 30: [0.75, 0], 31: [0.9375, 0.75] };
 const marketTag = (tag) => tag.replace('WeaponMeleeFaction', 'WeaponFaction').replace('WeaponMeleeDamageMod', 'WeaponDamageAmountMod');
 
-/** Disposition 0,5 … 1,55 -> 1 … 5 Punkte (wie im Spiel). */
+/** Einheitliche Disposition aller Rivens seit Hotfix 44.1.3. */
+export const RIVEN_DISPOSITION = 1.2;
+/** Impact, Puncture und Slash auf Rivens seit Update 45 (Tau). */
+const IPS_FACTOR = 1.5;
+const IPS_TAGS = new Set(['WeaponImpactDamageMod', 'WeaponArmorPiercingDamageMod', 'WeaponSlashDamageMod']);
+
+/** Disposition 0,5 … 1,55 -> 1 … 5 Punkte (wie im Spiel; seit 44.1.3 immer 4). */
 export function dispositionDots(d) {
   if (d == null) return 0;
   if (d < 0.7) return 1;
@@ -65,7 +73,7 @@ function unitFromText(text) {
 /** Riven aus dem Inventar -> alles, was die Oberfläche anzeigt. */
 export function describeRiven(r, meta) {
   const weapon = (r.compat && meta?.weapons.get(r.compat)) || null;
-  const disposition = weapon?.disposition ?? null;
+  const disposition = RIVEN_DISPOSITION;
   const table = DATA.stats[r.type] ?? {};
   const [buffF, curseF] = FACTORS[`${r.buffs.length}${r.curses.length}`] ?? [1, 1];
   const stat = (s, curse) => {
@@ -73,8 +81,8 @@ export function describeRiven(r, meta) {
     const attr = meta?.attributes.get(marketTag(s.tag));
     const unit = attr?.unit ?? (info ? unitFromText(info.text) : null);
     let value = null;
-    if (info && disposition != null) {
-      value = info.base * 90 * disposition * (curse ? curseF : buffF) * (0.9 + 0.2 * s.roll);
+    if (info) {
+      value = info.base * 90 * disposition * (curse ? curseF : buffF) * (0.9 + 0.2 * s.roll) * (IPS_TAGS.has(s.tag) ? IPS_FACTOR : 1);
       if (curse) value = -value;
     }
     return {
@@ -94,7 +102,6 @@ export function describeRiven(r, meta) {
     slug: weapon?.slug ?? null,
     thumb: weapon?.thumb ?? null,
     disposition,
-    dots: dispositionDots(disposition),
     typeLabel: RIVEN_TYPES.find((x) => x.id === r.type)?.label ?? r.type,
     polarityName: POLARITIES[r.polarity] ?? null,
     stats,

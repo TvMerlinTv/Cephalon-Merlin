@@ -1,10 +1,10 @@
 // Startseite „Heute": was gerade zählt – Welt, Foundry, offene Runden, fast fertige Sets, Handel.
 import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
-import { Bell, Check, ChevronRight, Coins, Flame, Gem, HandCoins, ListChecks, Plus, RotateCcw, Skull, Store, Swords, Timer, X } from 'lucide-solid';
+import { ArrowDown, ArrowUp, Bell, CalendarDays, Check, ChevronRight, Coins, Eye, EyeOff, Flame, Gem, HandCoins, ListChecks, Plus, RotateCcw, Skull, SlidersHorizontal, Store, Swords, Timer, X } from 'lucide-solid';
 import { BaroBadge, Cycles } from '../components/WorldWidgets.jsx';
 import FoundryTimers from '../components/FoundryTimers.jsx';
 import { Plat, Ducat } from '../components/Icons.jsx';
-import { world, checks, countdown, isLive, toggleRound } from '../lib/world.js';
+import { world, checks, countdown, isLive, toggleRound, fissureTiers } from '../lib/world.js';
 import { game, syncGame } from '../lib/game.js';
 import { loadMasteryDb, loadBulkPrices, loadRelicDb, compact } from '../lib/gamedb.js';
 import { getItems } from '../lib/market.js';
@@ -16,7 +16,24 @@ import { baroOffer } from '../lib/baro.js';
 import { alerts } from '../lib/priceAlerts.js';
 import { settings, isFounders } from '../lib/settings.js';
 import { t, num } from '../lib/i18n.js';
+import { load, save } from '../lib/ipc.js';
+import { orderNav } from '../lib/nav.js';
+import { rareInvasions } from '../components/WorldExtras.jsx';
 import './home.css';
+
+const CARDS_KEY = 'cm.home.cards.v1';
+// Karten der Startseite in der Standard-Reihenfolge
+const CARDS = [
+  { id: 'week', label: 'Diese Woche' },
+  { id: 'world', label: 'Welt' },
+  { id: 'foundry', label: 'Foundry' },
+  { id: 'sets', label: 'Fast vollständige Prime-Sets' },
+  { id: 'farm', label: 'Farm-Plan' },
+  { id: 'checklist', label: 'Checkliste' },
+  { id: 'baro', label: 'Baros Angebot' },
+  { id: 'trade', label: 'Handel' },
+];
+const live = (x) => !!x && new Date(x.expiry).getTime() > now();
 
 function RoundRow(props) {
   const done = () => checks[props.kind] === props.round.id;
@@ -37,7 +54,7 @@ function RoundRow(props) {
 }
 
 // Eigene Aufgaben zum Abhaken; die Haken verfallen täglich bzw. wöchentlich von selbst
-function Checklist() {
+function Checklist(props) {
   const [text, setText] = createSignal('');
   const [kind, setKind] = createSignal('daily');
   const group = (k) => checklist.tasks.filter((x) => x.kind === k);
@@ -47,7 +64,7 @@ function Checklist() {
     if (addTask(kind(), text())) setText('');
   };
   return (
-    <section class="help-card">
+    <section class="help-card" style={props.style}>
       <h3>
         <ListChecks size={15} /> {t('Checkliste')}
         <button class="link-btn hm-more" onClick={resetTasks} title={t('Eigene Aufgaben entfernen und die Vorschläge wiederherstellen')}>
@@ -123,10 +140,7 @@ export default function Home(props) {
   });
   // Farm-Plan: welche eigenen Relikte die fehlenden Teile droppen und ob gerade eine Spalte der Ära läuft
   const [relicDb] = createResource(() => loadRelicDb().catch(() => null));
-  const activeTiers = createMemo(() => {
-    const at = now();
-    return new Set((world.fissures ?? []).filter((f) => !f.isStorm && new Date(f.expiry).getTime() > at).map((f) => f.tier));
-  });
+  const activeTiers = createMemo(() => fissureTiers(world.fissures, now()));
   const plan = createMemo(() => farmPlan(sets(), relicDb()?.relics, game.inventory?.relics, activeTiers()));
   // Was es kostet, die fehlenden Teile eines Sets einfach zu kaufen (Sammelpreise)
   const buyPrice = (s) => {
@@ -147,12 +161,67 @@ export default function Home(props) {
   const activeAlerts = () => alerts().filter((a) => a.enabled !== false).length;
   const hasRounds = () => isLive(world.sortie) || isLive(world.archon);
 
+  // Karten der Startseite: Reihenfolge und ausgeblendete Karten (pro Gerät gemerkt)
+  const [cardPrefs, setCardPrefs] = createSignal(load(CARDS_KEY, { order: [], hidden: [] }));
+  const [editing, setEditing] = createSignal(false);
+  const storeCards = (next) => {
+    setCardPrefs(next);
+    save(CARDS_KEY, next);
+  };
+  const cardOrder = () => orderNav(CARDS, cardPrefs().order ?? []);
+  const cardHidden = (id) => (cardPrefs().hidden ?? []).includes(id);
+  const toggleCard = (id) => {
+    const hidden = new Set(cardPrefs().hidden ?? []);
+    hidden.has(id) ? hidden.delete(id) : hidden.add(id);
+    storeCards({ ...cardPrefs(), hidden: [...hidden] });
+  };
+  const moveCard = (id, dir) => {
+    const ids = cardOrder().map((c) => c.id);
+    const i = ids.indexOf(id);
+    const j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    storeCards({ ...cardPrefs(), order: ids });
+  };
+  const show = (id) => !cardHidden(id);
+  // Reihenfolge über CSS order (die Karten bleiben an ihrem Platz im Code)
+  const pos = (id) => ({ order: cardOrder().findIndex((c) => c.id === id) });
+  const rare = () => rareInvasions();
+
   return (
     <div class="page home">
       <div class="hm-head">
         <h2>{game.inventory?.player?.name ? t('Willkommen zurück, {name}', { name: game.inventory.player.name }) : t('Willkommen, Tenno')}</h2>
         <BaroBadge />
+        <button class="link-btn hm-edit" classList={{ active: editing() }} onClick={() => setEditing(!editing())} title={t('Karten der Startseite ein-/ausblenden und sortieren')}>
+          <SlidersHorizontal size={14} /> {t(editing() ? 'Fertig' : 'Anpassen')}
+        </button>
       </div>
+      <Show when={editing()}>
+        <div class="hm-cards-edit">
+          <ul>
+            <For each={cardOrder()}>
+              {(c, i) => (
+                <li classList={{ off: cardHidden(c.id) }}>
+                  <button class="icon-btn" onClick={() => toggleCard(c.id)} title={t(cardHidden(c.id) ? 'Einblenden' : 'Ausblenden')} aria-pressed={!cardHidden(c.id)}>
+                    {cardHidden(c.id) ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                  <span>{t(c.label)}</span>
+                  <button class="icon-btn" onClick={() => moveCard(c.id, -1)} disabled={i() === 0} aria-label={t('Nach oben')}>
+                    <ArrowUp size={14} />
+                  </button>
+                  <button class="icon-btn" onClick={() => moveCard(c.id, 1)} disabled={i() === CARDS.length - 1} aria-label={t('Nach unten')}>
+                    <ArrowDown size={14} />
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+          <button class="link-btn" onClick={() => storeCards({ order: [], hidden: [] })}>
+            <RotateCcw size={13} /> {t('Zurücksetzen')}
+          </button>
+        </div>
+      </Show>
       <Show when={!game.inventory}>
         <div class="notice hm-notice">
           {t('Noch kein Inventar – synchronisiere zuerst mit dem Spiel.')}{' '}
@@ -163,7 +232,63 @@ export default function Home(props) {
       </Show>
 
       <div class="hm-grid">
-        <section class="help-card">
+        <Show when={show('week') && (live(world.circuit) || live(world.deal) || rare().length || (world.archimedea ?? []).length)}>
+          <section class="help-card" style={pos('week')}>
+            <h3>
+              <CalendarDays size={15} /> {t('Diese Woche')}
+              <button class="link-btn hm-more" onClick={() => props.onNavigate('world')}>
+                {t('Weltstatus')} <ChevronRight size={14} />
+              </button>
+            </h3>
+            <Show when={live(world.circuit)}>
+              <div class="hm-week-row">
+                <small>{t('Circuit')}</small>
+                <span>
+                  {world.circuit.normal.join(', ')}
+                  <Show when={world.circuit.hard.length}>
+                    <span class="muted"> · SP: {world.circuit.hard.join(', ')}</span>
+                  </Show>
+                </span>
+              </div>
+            </Show>
+            <Show when={rare().length}>
+              <div class="hm-week-row">
+                <small>{t('Invasionen')}</small>
+                <span>
+                  <For each={[...new Set(rare().flatMap((i) => [...i.attackerReward, ...i.defenderReward].filter((r) => r.rare).map((r) => r.name)))].slice(0, 4)}>
+                    {(n, i) => (
+                      <>
+                        {i() ? ', ' : ''}
+                        <span class="wx-reward rare">{n}</span>
+                      </>
+                    )}
+                  </For>
+                </span>
+              </div>
+            </Show>
+            <Show when={live(world.deal)}>
+              <div class="hm-week-row">
+                <small>Darvo</small>
+                <span>
+                  {world.deal.item} · {world.deal.price} <Plat size={11} /> <span class="muted">(−{world.deal.discount} %)</span>
+                </span>
+                <span class="hm-time">{countdown(world.deal.expiry)}</span>
+              </div>
+            </Show>
+            <For each={(world.archimedea ?? []).filter(live)}>
+              {(a) => (
+                <div class="hm-week-row">
+                  <small>{a.kind === 'temporal' ? 'Temporal' : 'Deep'}</small>
+                  <span>{a.missions.map((m) => m.missionType).join(' · ')}</span>
+                  <span class="hm-time">{countdown(a.expiry)}</span>
+                </div>
+              )}
+            </For>
+          </section>
+        </Show>
+
+        <Show when={show('world')}>
+        <section class="help-card" style={pos('world')}>
           <h3>
             <Timer size={15} /> {t('Welt')}
             <button class="link-btn hm-more" onClick={() => props.onNavigate('world')}>
@@ -184,12 +309,16 @@ export default function Home(props) {
             </Show>
           </Show>
         </section>
+        </Show>
 
-        <section class="help-card hm-foundry">
-          <FoundryTimers wide />
-        </section>
+        <Show when={show('foundry')}>
+          <section class="help-card hm-foundry" style={pos('foundry')}>
+            <FoundryTimers wide />
+          </section>
+        </Show>
 
-        <section class="help-card">
+        <Show when={show('sets')}>
+        <section class="help-card" style={pos('sets')}>
           <h3>
             <Gem size={15} /> {t('Fast vollständige Prime-Sets')}
             <button class="link-btn hm-more" onClick={() => props.onNavigate('mastery')}>
@@ -226,8 +355,10 @@ export default function Home(props) {
             </ul>
           </Show>
         </section>
+        </Show>
 
-        <section class="help-card">
+        <Show when={show('farm')}>
+        <section class="help-card" style={pos('farm')}>
           <h3>
             <Flame size={15} /> {t('Farm-Plan')}
             <button class="link-btn hm-more" onClick={() => props.onNavigate('relics')}>
@@ -267,11 +398,14 @@ export default function Home(props) {
             <p class="muted small hm-legend">{t('Golden markiert: Für diese Ära läuft gerade eine Spalte.')}</p>
           </Show>
         </section>
+        </Show>
 
-        <Checklist />
+        <Show when={show('checklist')}>
+          <Checklist style={pos('checklist')} />
+        </Show>
 
-        <Show when={offer().length}>
-          <section class="help-card">
+        <Show when={show('baro') && offer().length}>
+          <section class="help-card" style={pos('baro')}>
             <h3>
               <Store size={15} /> {t('Baros Angebot')}
               <span class="muted small hm-more">
@@ -309,7 +443,8 @@ export default function Home(props) {
           </section>
         </Show>
 
-        <section class="help-card">
+        <Show when={show('trade')}>
+        <section class="help-card" style={pos('trade')}>
           <h3>
             <HandCoins size={15} /> {t('Handel')}
             <button class="link-btn hm-more" onClick={() => props.onNavigate('trade')}>
@@ -345,6 +480,7 @@ export default function Home(props) {
             </p>
           </Show>
         </section>
+        </Show>
       </div>
     </div>
   );

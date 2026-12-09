@@ -1,7 +1,9 @@
 // Statistiken: Kontowerte im Verlauf (ein Punkt pro Sync) und Belohnungs-Log der Spalten-Missionen.
 import { createMemo, createResource, createSignal, For, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { Coins, Hexagon, Flame, Dices, Swords, ChevronsUp, Table2, ChartLine, Droplet, Gift } from 'lucide-solid';
+import { Coins, Hexagon, Flame, Dices, Swords, ChevronsUp, Table2, ChartLine, Droplet, Gift, ClipboardCopy } from 'lucide-solid';
+import { copyToClipboard } from '../lib/gamedb.js';
+import { toast } from '../lib/toast.js';
 import { game, syncGame } from '../lib/game.js';
 import { call, load, save } from '../lib/ipc.js';
 import { settings } from '../lib/settings.js';
@@ -26,6 +28,7 @@ const RANGES = [
   { id: '1d', label: '24 Std.', ms: 24 * 3600e3 },
   { id: '7d', label: '7 Tage', ms: 7 * 24 * 3600e3 },
   { id: '30d', label: '30 Tage', ms: 30 * 24 * 3600e3 },
+  { id: '90d', label: '90 Tage', ms: 90 * 24 * 3600e3 },
   { id: 'all', label: 'Alles', ms: Infinity },
 ];
 const VIEW_KEY = 'cm.stats.view.v1';
@@ -186,6 +189,15 @@ function AccountStats() {
     return before ? [{ ...before, t: Math.max(before.t, from) }, ...inRange] : inRange;
   });
   const latest = () => history()[history().length - 1];
+  const copyTable = async () => {
+    const rows = (points().length ? points() : history()).map((p) => [new Date(p.t).toISOString(), ...METRICS.map((m) => p[m.key] ?? '')].join('\t'));
+    try {
+      await copyToClipboard([[t('Zeitpunkt'), ...METRICS.map((m) => t(m.label))].join('\t'), ...rows].join('\n'));
+      toast(t('{n} Zeilen kopiert – in Excel oder Sheets einfügen', { n: rows.length }));
+    } catch (e) {
+      toast(errText(e), 'err');
+    }
+  };
   return (
     <Switch>
       <Match when={history.error}>
@@ -209,6 +221,9 @@ function AccountStats() {
             </For>
             <div class="gb-spacer" />
             <span class="muted st-count">{t('{n} Messpunkte', { n: history().length })}</span>
+            <button class="gb-tab" onClick={copyTable} title={t('Verlauf als Tabelle in die Zwischenablage (für Excel/Sheets)')}>
+              <ClipboardCopy size={17} />
+            </button>
             <button class="gb-tab" classList={{ active: view().table }} onClick={() => setV({ table: !view().table })} title={t(view().table ? 'Diagramme' : 'Tabelle')}>
               {view().table ? <ChartLine size={17} /> : <Table2 size={17} />}
             </button>

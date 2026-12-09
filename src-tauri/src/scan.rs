@@ -179,7 +179,8 @@ fn find_tooltip(words: &[Word], reward_blocks: &[&Block], reward_names: &[&str])
     Some(json!({ "x": title.x - pad, "y": title.y - pad, "w": right - title.x + pad * 2.0 + line_h * 1.5, "h": bottom - title.y + pad * 2.0 }))
 }
 
-const ERAS: [&str; 5] = ["Lith", "Meso", "Neo", "Axi", "Requiem"];
+// Omnia (Update 45: auch im Tau-System): jede Ära passt – die Oberfläche filtert dann nicht
+const ERAS: [&str; 6] = ["Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia"];
 
 /// Ära aus "MESO ERA" oben links – sonst die häufigste Ära der Kachelnamen ("Lith A2 Relic").
 fn find_era(words: &[Word]) -> Option<&'static str> {
@@ -412,7 +413,12 @@ pub fn analyze(words: &[Word], relics: &[Value], owned: Option<&HashSet<String>>
         .unwrap_or(f64::INFINITY);
     let view = grid_view(words);
     let owned_only = matches!(view["sort"].as_str(), Some("refinement" | "owned"));
-    let tiles = era.map(|e| find_tiles(&blocks, relics, e, title_left - 10.0, owned, owned_only)).unwrap_or_default();
+    let tiles = match era {
+        // Omnia-Spalte: im Raster liegen Relikte aller Ären
+        Some("Omnia") => ERAS[..5].iter().flat_map(|e| find_tiles(&blocks, relics, e, title_left - 10.0, owned, owned_only)).collect(),
+        Some(e) => find_tiles(&blocks, relics, e, title_left - 10.0, owned, owned_only),
+        None => Vec::new(),
+    };
 
     // 1) Relikt-Auswahl: Zeile "<Name> Relic [<Stufe>] - Possible Rewards"
     if let Some(p) = possible {
@@ -524,6 +530,24 @@ mod tests {
 
     fn w(t: &str, x: f64, y: f64) -> Word {
         Word { t: t.into(), x, y, w: 10.0 * t.len() as f64, h: 20.0 }
+    }
+
+    #[test]
+    fn omnia_selection_finds_tiles_of_every_era() {
+        let relics = vec![
+            json!({ "id": "l", "name": "Lith A1", "tier": "Lith", "rewards": { "intact": [] } }),
+            json!({ "id": "n", "name": "Neo B2", "tier": "Neo", "rewards": { "intact": [] } }),
+        ];
+        let words = vec![
+            w("Omnia", 100.0, 50.0), w("Era", 170.0, 50.0),
+            w("Lith", 100.0, 300.0), w("A1", 150.0, 300.0), w("Relic", 190.0, 300.0),
+            w("Neo", 400.0, 300.0), w("B2", 450.0, 300.0), w("Relic", 490.0, 300.0),
+        ];
+        let r = analyze(&words, &relics, None);
+        assert_eq!(r["mode"], "selection");
+        assert_eq!(r["era"], "Omnia");
+        let names: Vec<&str> = r["tiles"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["Lith A1", "Neo B2"]);
     }
 
     #[test]

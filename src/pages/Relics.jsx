@@ -1,8 +1,9 @@
 // Relikt-Planer: eigene Relikte, erwarteter Platin-/Ducat-Wert pro Öffnung (Radshare) und was sich lohnt.
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { Infinity as All, Search, ArrowDownUp, Users, Lock, Check, Sparkles } from 'lucide-solid';
+import { Infinity as All, Search, ArrowDownUp, Users, Lock, Check, Sparkles, Zap } from 'lucide-solid';
 import { game } from '../lib/game.js';
+import { world, now, fissureTiers } from '../lib/world.js';
 import { createRewardInfo } from '../lib/rewardInfo.js';
 import { expectedValue, rarityOf } from '../lib/gamedb.js';
 import { RelicIcon } from '../components/WorldWidgets.jsx';
@@ -10,7 +11,7 @@ import { STATUS } from '../components/ScanViews.jsx';
 import ItemDetails from '../components/ItemDetails.jsx';
 import { Plat, Ducat } from '../components/Icons.jsx';
 import { t , errText } from '../lib/i18n.js';
-import { load, openExternal, save } from '../lib/ipc.js';
+import { load, save } from '../lib/ipc.js';
 
 const PAGE = 40;
 const TIERS = ['Lith', 'Meso', 'Neo', 'Axi', 'Requiem'];
@@ -20,7 +21,7 @@ const REFINEMENTS = [
   ['flawless', 'Flawless'],
   ['radiant', 'Radiant'],
 ];
-const SORTS = { plat: 'Platin-Profit', ducats: 'Ducats', count: 'Anzahl', name: 'Name' };
+const SORTS = { plat: 'Platin-Profit', ducats: 'Ducats', refine: 'Veredeln lohnt', count: 'Anzahl', name: 'Name' };
 const PREFS_KEY = 'cm.relics.prefs.v1';
 
 function RewardIcon(props) {
@@ -79,28 +80,36 @@ export default function Relics() {
       const owned = inv?.relics?.[relic.id] ?? {};
       const total = Object.values(owned).reduce((a, b) => a + b, 0);
       const rewards = relic.rewards[prefs.refinement] ?? relic.rewards.intact ?? [];
+      const plat = expectedValue(rewards, (w) => r.priceOf(w.name) ?? 0, prefs.squad);
+      const radiant = relic.rewards.radiant ? expectedValue(relic.rewards.radiant, (w) => r.priceOf(w.name) ?? 0, prefs.squad) : plat;
       return {
         relic,
         owned,
         total,
         rewards,
-        plat: expectedValue(rewards, (w) => r.priceOf(w.name) ?? 0, prefs.squad),
+        plat,
+        // Mehrwert, wenn man auf Radiant veredelt (gegenüber der gewählten Veredelung)
+        refine: radiant - plat,
         ducats: expectedValue(rewards, (w) => r.info(w.name).ducats ?? 0, prefs.squad),
       };
     });
   });
+  // Ären, für die gerade eine Spalte läuft (Omnia nimmt jede Ära außer Requiem)
+  const activeTiers = createMemo(() => fissureTiers(world.fissures, now()));
 
   const shown = createMemo(() => {
     const q = query().trim().toLowerCase();
     const cmp = {
       plat: (a, b) => b.plat - a.plat,
       ducats: (a, b) => b.ducats - a.ducats,
+      refine: (a, b) => b.refine - a.refine,
       count: (a, b) => b.total - a.total,
       name: (a, b) => a.relic.name.localeCompare(b.relic.name),
-    }[prefs.sort];
+    }[prefs.sort] ?? ((a, b) => b.plat - a.plat);
     return rows()
       .filter((r) => prefs.tier === 'all' || r.relic.tier === prefs.tier)
       .filter((r) => !prefs.onlyOwned || r.total > 0)
+      .filter((r) => !prefs.onlyActive || activeTiers().has(r.relic.tier))
       .filter((r) => !q || r.relic.name.toLowerCase().includes(q) || r.rewards.some((w) => w.name.toLowerCase().includes(q)))
       .sort(cmp);
   });
@@ -184,7 +193,14 @@ export default function Relics() {
                     </span>
                   </div>
                   <div class="relic-info">
-                    <h3>{row.relic.name}</h3>
+                    <h3>
+                      {row.relic.name}
+                      <Show when={activeTiers().has(row.relic.tier)}>
+                        <span class="relic-fissure" title={t('Für diese Ära läuft gerade eine Spalte')}>
+                          <Zap size={11} /> {t('Spalte')}
+                        </span>
+                      </Show>
+                    </h3>
                     <div class="relic-owned">
                       <For each={REFINEMENTS.filter(([id]) => row.owned[id])}>
                         {([id, label]) => (
@@ -205,6 +221,11 @@ export default function Relics() {
                         <Ducat /> {row.ducats.toFixed(1)}
                       </span>
                     </div>
+                    <Show when={prefs.refinement !== 'radiant' && row.refine >= 0.5}>
+                      <div class="relic-refine" title={t('Erwarteter Mehrwert pro Öffnung, wenn das Relikt auf Radiant veredelt ist')}>
+                        {t('Radiant:')} <b>+{row.refine.toFixed(1)}</b> <Plat size={11} />
+                      </div>
+                    </Show>
                   </div>
                   <div class="rewards">
                     <For each={row.rewards}>{(w) => <RewardIcon reward={w} ri={ri()} onOpen={openReward} />}</For>
@@ -225,6 +246,9 @@ export default function Relics() {
           <div class="totals">
             <label class="check">
               <input type="checkbox" checked={prefs.onlyOwned} onChange={(e) => setPref('onlyOwned', e.currentTarget.checked)} /> {t('Nur eigene')}
+            </label>
+            <label class="check" title={t('Nur Relikte, für deren Ära gerade eine Spalte läuft')}>
+              <input type="checkbox" checked={!!prefs.onlyActive} onChange={(e) => setPref('onlyActive', e.currentTarget.checked)} /> {t('Nur mit laufender Spalte')}
             </label>
             <span title={t('Verschiedene Relikte / Relikte insgesamt')}>{t('{a} Sorten · {b} Stück', { a: ownedKinds(), b: ownedTotal() })}</span>
           </div>

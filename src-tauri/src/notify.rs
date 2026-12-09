@@ -142,9 +142,58 @@ pub fn check(app: &AppHandle, data: &Path, s: &Value, world: &Value) {
             .join(" · ");
         send_kind(app, "world", &format!("{}: {}", if en { en_t } else { de }, r["boss"].as_str().unwrap_or("")), &body);
     }
+    // Invasionen mit wertvoller Belohnung (Katalysator, Reaktor, Forma, Adapter, Waffenteile – keine Rohstoffe):
+    // jede Invasion einmal; gemerkt werden nur die gerade laufenden.
+    if s["notifyInvasions"].as_bool().unwrap_or(false) {
+        if let Some(list) = world["invasions"].as_array() {
+            // Beim ersten Mal nur merken, was schon läuft – sonst käme ein Schwall alter Meldungen
+            let first = st["invasions"].is_null();
+            let mut seen: Vec<Value> = st["invasions"].as_array().cloned().unwrap_or_default();
+            let live: HashSet<&str> = list.iter().filter_map(|i| i["id"].as_str()).collect();
+            let before = seen.len();
+            seen.retain(|id| id.as_str().is_some_and(|id| live.contains(id)));
+            let mut dirty = first || seen.len() != before;
+            for inv in list {
+                let id = inv["id"].as_str().unwrap_or("");
+                if id.is_empty() || seen.iter().any(|x| x == id) {
+                    continue;
+                }
+                let good = rare_rewards(inv);
+                if good.is_empty() {
+                    continue;
+                }
+                seen.push(json!(id));
+                dirty = true;
+                if first {
+                    continue;
+                }
+                let node = inv["node"].as_str().unwrap_or("");
+                let vs = format!("{} vs. {}", inv["attacker"].as_str().unwrap_or("?"), inv["defender"].as_str().unwrap_or("?"));
+                send_kind(app, "world", &format!("Invasion: {}", good.join(", ")), &format!("{node} · {vs}"));
+            }
+            if dirty {
+                st["invasions"] = json!(seen);
+                changed = true;
+            }
+        }
+    }
     if changed {
         let _ = std::fs::write(data.join("notify-state.json"), st.to_string());
     }
+}
+
+/// Namen der wertvollen Belohnungen einer Invasion (beide Seiten), z. B. ["Orokin Catalyst Blueprint"].
+fn rare_rewards(inv: &Value) -> Vec<String> {
+    ["attackerReward", "defenderReward"]
+        .iter()
+        .flat_map(|k| inv[*k].as_array().cloned().unwrap_or_default())
+        .filter(|r| r["rare"].as_bool().unwrap_or(false))
+        .filter_map(|r| {
+            let name = r["name"].as_str()?;
+            let n = r["count"].as_i64().unwrap_or(1);
+            Some(if n > 1 { format!("{n}× {name}") } else { name.to_string() })
+        })
+        .collect()
 }
 
 /// Meldet jeden fertigen Foundry-Bauauftrag genau einmal (gemerkt in foundry.json, wie bisher).
@@ -201,6 +250,16 @@ pub fn register_app_id(identifier: &str, icon: &Path) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rare_invasion_rewards_only() {
+        let inv = serde_json::json!({
+            "attackerReward": [{ "name": "Orokin Catalyst Blueprint", "count": 1, "rare": true }],
+            "defenderReward": [{ "name": "Fieldron", "count": 3, "rare": false }, { "name": "Forma Blueprint", "count": 2, "rare": true }],
+        });
+        assert_eq!(super::rare_rewards(&inv), vec!["Orokin Catalyst Blueprint", "2× Forma Blueprint"]);
+        assert!(super::rare_rewards(&serde_json::json!({})).is_empty());
+    }
+
     #[test]
     fn iso_roundtrip() {
         assert_eq!(super::iso_ms(&serde_json::json!("2018-11-10T08:13:48.000Z")), 1_541_837_628_000);

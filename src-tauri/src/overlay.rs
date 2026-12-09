@@ -71,6 +71,8 @@ struct State {
     scanning: bool,
     hide_gen: u64,
     hotkey: Option<String>,
+    /// Bis wann das Belohnungs-Overlay stehen soll (ms) – damit es nach einem kurzen Fokus-Verlust wiederkommt.
+    rewards_until: i64,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -182,6 +184,9 @@ fn publish(app: &AppHandle, result: Value) {
         show_overlay(app);
         let watching = with(|s| s.watch.active);
         if mode == "rewards" {
+            let n = result["items"].as_array().map_or(0, Vec::len);
+            logger::info("overlay", format!("Belohnungs-Bildschirm erkannt ({n} Teile) – Overlay wird gezeigt"));
+            with(|s| s.rewards_until = now() + SHOW_REWARDS.as_millis() as i64);
             schedule_hide(app, SHOW_REWARDS);
         } else if !watching {
             schedule_hide(app, SHOW_SELECTION);
@@ -792,7 +797,10 @@ pub fn setup(app: &AppHandle) {
                         tauri::async_runtime::spawn(auto_rewards(app.clone()));
                     }
                 }
-                LogEvent::Closed => hide(&app),
+                LogEvent::Closed => {
+                    with(|s| s.rewards_until = 0);
+                    hide(&app);
+                }
                 LogEvent::SelectionOpen => {
                     if setting(&app, "selectionOverlay").as_bool().unwrap_or(true) {
                         start_watch(&app);
@@ -816,7 +824,9 @@ pub fn setup(app: &AppHandle) {
                 LogEvent::Focus(true) => {
                     let show = with(|s| {
                         s.watch.focused = true;
-                        s.watch.active && s.last.as_ref().is_some_and(|l| l["mode"] == "selection")
+                        // Auswahl läuft noch – oder der Belohnungs-Bildschirm steht noch (Overlay war nur wegen Alt-Tab weg)
+                        (s.watch.active && s.last.as_ref().is_some_and(|l| l["mode"] == "selection"))
+                            || (now() < s.rewards_until && s.last.as_ref().is_some_and(|l| l["mode"] == "rewards"))
                     });
                     if show {
                         show_overlay(&app);
@@ -831,6 +841,9 @@ pub fn setup(app: &AppHandle) {
                         continue;
                     }
                     with(|s| s.watch.focused = false);
+                    if overlay_visible(&app) {
+                        logger::info("overlay", format!("ausgeblendet – Fokus bei {fg}"));
+                    }
                     hide(&app);
                 }
             }

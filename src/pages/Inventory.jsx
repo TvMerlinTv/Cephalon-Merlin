@@ -1,16 +1,18 @@
 // Inventar: handelbare Items aus dem letzten Sync mit Marktpreisen.
 // Mengen kommen nur aus dem Sync mit dem Spiel – von Hand verstellen geht nicht.
-import { createMemo, createResource, createSignal, For, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
+import { createMemo, createResource, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { Infinity as All, Gem, Puzzle, Flame, Sparkles, Box, Search, ArrowDownUp, RefreshCw, FileUp, X, ExternalLink } from 'lucide-solid';
-import { getItems, cachedPrice, loadPrice } from '../lib/market.js';
+import { Infinity as All, Gem, Puzzle, Flame, Sparkles, Box, Search, ArrowDownUp, RefreshCw, FileUp, ClipboardCopy } from 'lucide-solid';
+import { getItems, cachedPrice } from '../lib/market.js';
+import { copyToClipboard } from '../lib/gamedb.js';
+import { toast } from '../lib/toast.js';
 import { game, syncGame, importInventory, syncErrorText } from '../lib/game.js';
 import ItemCard from '../components/ItemCard.jsx';
 import ItemDetails from '../components/ItemDetails.jsx';
 import { loadMasteryDb } from '../lib/gamedb.js';
 import { Plat, Ducat } from '../components/Icons.jsx';
 import { t, num , errText } from '../lib/i18n.js';
-import { isTauri, load, openExternal, save } from '../lib/ipc.js';
+import { isTauri, load, save } from '../lib/ipc.js';
 
 const PAGE = 60;
 
@@ -87,6 +89,21 @@ export default function Inventory() {
     fn(v);
     save(key, v);
     setLimit(PAGE);
+  };
+
+  // Aktuelle Ansicht als Tabelle (Tab-getrennt) – lässt sich direkt in Excel/Sheets einfügen
+  const copyTable = async () => {
+    const head = [t('Name'), t('Menge'), t('Preis (WTS)'), t('Gesamtwert'), 'Ducats'].join('\t');
+    const lines = shown().map((r) => {
+      const p = wts(r);
+      return [r.item.name, r.qty, p ?? '', p != null ? p * r.qty : '', r.item.ducats ? r.item.ducats * r.qty : ''].join('\t');
+    });
+    try {
+      await copyToClipboard([head, ...lines].join('\n'));
+      toast(t('{n} Zeilen kopiert – in Excel oder Sheets einfügen', { n: lines.length }));
+    } catch (e) {
+      toast(errText(e), 'err');
+    }
   };
 
   return (
@@ -181,6 +198,11 @@ export default function Inventory() {
             <span>
               {num(totals().ducats)} <Ducat />
             </span>
+            <Show when={shown().length}>
+              <button class="btn tool-btn" onClick={copyTable} title={t('Aktuelle Ansicht als Tabelle in die Zwischenablage')}>
+                <ClipboardCopy size={14} /> {t('Als Tabelle kopieren')}
+              </button>
+            </Show>
           </div>
 
           <Show when={details()}>

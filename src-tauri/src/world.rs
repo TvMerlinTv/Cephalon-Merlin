@@ -10,7 +10,10 @@ use tokio::sync::Mutex;
 
 const WORLDSTATE: &str = "https://api.warframe.com/cdn/worldState.php";
 // Namen für Knoten ("SolNode84" -> "Nereid (Neptune)") und Missionstypen (WFCD, Open Source)
-const NAMES: &str = "https://cdn.jsdelivr.net/npm/warframe-worldstate-data@3.18.1/dist/data/";
+/// Knoten-, Missions- und Sortie-Namen; Version kommt aus datasrc.rs (neueste 3.x).
+fn names_url(version: &str) -> String {
+    format!("https://cdn.jsdelivr.net/npm/{}@{version}/dist/data/", crate::datasrc::WORLDSTATE.0)
+}
 const NAMES_TTL_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 
 const TIERS: [(&str, &str, u8); 6] = [
@@ -54,30 +57,37 @@ async fn names(data: &Path) -> Value {
         let read = |p: &Path| std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
         *slot = read(&file).or_else(|| read(&data.join("worldstate-names.json")));
     }
+    // Neu laden, sobald es eine neuere Datenversion gibt (neue Knoten nach einem Warframe-Update)
+    let source = crate::datasrc::latest(crate::datasrc::WORLDSTATE).await;
     let fresh = slot.as_ref().is_some_and(|n| {
-        now_ms() - n["ts"].as_i64().unwrap_or(0) < NAMES_TTL_MS && n.get("sortie").is_some() && n.get("challenges").is_some()
+        now_ms() - n["ts"].as_i64().unwrap_or(0) < NAMES_TTL_MS
+            && n.get("sortie").is_some()
+            && n.get("lang").is_some()
+            && n["source"].as_str() == Some(source.as_str())
     });
     if fresh {
         return slot.clone().unwrap_or_default();
     }
     let fetched = async {
-        let urls = ["solNodes", "missionTypes", "sortieData", "languages"].map(|n| format!("{NAMES}{n}.json"));
+        let base = names_url(&source);
+        let urls = ["solNodes", "missionTypes", "sortieData", "languages"].map(|n| format!("{base}{n}.json"));
         let (nodes, missions, sortie, langs) =
             tokio::try_join!(get_json(&urls[0]), get_json(&urls[1]), get_json(&urls[2]), get_json(&urls[3]))?;
-        // Nightwave: nur die Herausforderungen aus languages.json (sonst ~700 KB)
-        let challenges: Map<String, Value> = langs
+        // Texte aus languages.json (Nightwave, Items der Invasionen, Darvo, Events, Archimedea).
+        // Schlüssel klein geschrieben – die Datei mischt "/Lotus/…" und "/lotus/…".
+        let lang: Map<String, Value> = langs
             .as_object()
             .into_iter()
             .flatten()
-            .filter(|(k, _)| k.to_lowercase().contains("/challenges/seasons/"))
-            .map(|(k, v)| (k.to_lowercase(), v.clone()))
+            .map(|(k, v)| (k.to_lowercase(), json!({ "value": v["value"], "desc": v["desc"] })))
             .collect();
         Ok::<Value, String>(json!({
             "ts": now_ms(),
+            "source": source,
             "nodes": nodes,
             "missions": missions,
             "sortie": { "bosses": sortie["bosses"], "modifiers": sortie["modifierTypes"], "descriptions": sortie["modifierDescriptions"] },
-            "challenges": challenges,
+            "lang": lang,
         }))
     }
     .await;
@@ -91,7 +101,7 @@ async fn names(data: &Path) -> Value {
         // Offline: alten Cache nehmen, sonst ohne Namen (dann stehen die Roh-IDs da)
         Err(e) => {
             crate::logger::warn("world", format!("Namen nicht geladen: {e}"));
-            slot.clone().unwrap_or_else(|| json!({ "nodes": {}, "missions": {}, "sortie": {}, "challenges": {} }))
+            slot.clone().unwrap_or_else(|| json!({ "nodes": {}, "missions": {}, "sortie": {}, "lang": {} }))
         }
     }
 }
@@ -183,13 +193,81 @@ fn humanize(s: &str, prefix: &str) -> String {
         .join(" ")
 }
 
+/// Knoten, den die Namensdaten (noch) nicht kennen – z. B. direkt nach einem Warframe-Update.
+/// "TauNode155" -> "Tau-System (155)", sonst die Roh-ID.
+fn unknown_node(id: &str) -> String {
+    match id.strip_prefix("TauNode") {
+        Some(n) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => format!("Tau-System ({n})"),
+        _ => id.to_string(),
+    }
+}
+
+/// Missionstyp, den die Namensdaten (noch) nicht kennen: "MT_VOID_CASCADE" -> "Void Cascade".
+fn unknown_mission(mt: &str) -> String {
+    let rest = mt.strip_prefix("MT_").unwrap_or(mt);
+    if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return mt.to_string();
+    }
+    rest.split('_')
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let mut c = w.chars();
+            c.next().map(|f| f.to_uppercase().chain(c.flat_map(char::to_lowercase)).collect::<String>()).unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Eintrag aus languages.json ({ value, desc }); Schlüssel ohne Rücksicht auf Groß/klein.
+fn lang<'a>(names: &'a Value, key: &str) -> Option<&'a Value> {
+    let e = names["lang"].get(key.to_lowercase())?;
+    e["value"].is_string().then_some(e)
+}
+
+/// Anzeigename eines Items aus dem Weltstatus ("/Lotus/Types/Recipes/Components/OrokinCatalystBlueprint"
+/// -> "Orokin Catalyst Blueprint"). Der Laden nennt Dinge "/Lotus/StoreItems/…", die Belohnungen nicht.
+pub fn item_name(names: &Value, path: &str) -> String {
+    let lower = path.to_lowercase();
+    let alt = match lower.strip_prefix("/lotus/storeitems/") {
+        Some(rest) => format!("/lotus/{rest}"),
+        None => lower.replacen("/lotus/", "/lotus/storeitems/", 1),
+    };
+    [lower.as_str(), alt.as_str()]
+        .iter()
+        .find_map(|k| lang(names, k).and_then(|e| e["value"].as_str()))
+        .map(String::from)
+        .unwrap_or_else(|| humanize(path.rsplit('/').next().unwrap_or(path), ""))
+}
+
+/// "FC_GRINEER" -> "Grineer"
+fn faction(f: &str) -> String {
+    match f {
+        "FC_GRINEER" => "Grineer".into(),
+        "FC_CORPUS" => "Corpus".into(),
+        "FC_INFESTATION" => "Infested".into(),
+        "FC_OROKIN" => "Corrupted".into(),
+        "FC_SENTIENT" => "Sentient".into(),
+        "FC_NARMER" => "Narmer".into(),
+        "FC_MITW" => "The Murmur".into(),
+        "FC_TECHROT" => "Techrot".into(),
+        "FC_SCALDRA" => "Scaldra".into(),
+        "" => String::new(),
+        other => humanize(other, "FC_"),
+    }
+}
+
+/// Name aus dem Circuit-Plan: "AckAndBrunt" -> "Ack & Brunt"
+fn circuit_name(id: &str) -> String {
+    humanize(id, "").replace(" And ", " & ")
+}
+
 fn oid(v: &Value, fallback: impl FnOnce() -> String) -> String {
     v["_id"]["$oid"].as_str().map(String::from).unwrap_or_else(fallback)
 }
 
 pub fn parse(ws: &Value, names: &Value, now: i64) -> Value {
     let s = |v: &Value| v.as_str().unwrap_or("").to_string();
-    let node = |id: &Value| names["nodes"][id.as_str().unwrap_or("")]["value"].as_str().map(String::from).unwrap_or_else(|| s(id));
+    let node = |id: &Value| names["nodes"][id.as_str().unwrap_or("")]["value"].as_str().map(String::from).unwrap_or_else(|| unknown_node(&s(id)));
     let node_type = |id: &Value| s(&names["nodes"][id.as_str().unwrap_or("")]["type"]);
     let mission = |mt: &Value, id: &Value| {
         let m = s(&names["missions"][mt.as_str().unwrap_or("")]["value"]);
@@ -198,7 +276,7 @@ pub fn parse(ws: &Value, names: &Value, now: i64) -> Value {
         } else if !node_type(id).is_empty() {
             node_type(id)
         } else {
-            s(mt)
+            unknown_mission(&s(mt))
         }
     };
     let tier = |key: &Value| TIERS.iter().find(|t| Some(t.0) == key.as_str());
@@ -283,7 +361,7 @@ pub fn parse(ws: &Value, names: &Value, now: i64) -> Value {
         let challenges: Vec<Value> = n["ActiveChallenges"].as_array().into_iter().flatten().filter(|c| ms(&c["Expiry"]) > now).map(|c| {
             let ch = s(&c["Challenge"]);
             let kind = if c["Daily"].as_bool().unwrap_or(false) { "daily" } else if ch.to_lowercase().contains("weeklyhard") { "elite" } else { "weekly" };
-            let tr = &names["challenges"][ch.to_lowercase()];
+            let tr = lang(names, &ch).unwrap_or(&names["challenges"][ch.to_lowercase()]);
             let last = ch.rsplit('/').next().unwrap_or("");
             let short = ["SeasonWeeklyHardPermanent", "SeasonWeeklyHard", "SeasonWeeklyPermanent", "SeasonWeekly", "SeasonDailyPermanent", "SeasonDaily"]
                 .iter().find_map(|p| last.strip_prefix(p)).unwrap_or(last);
@@ -303,8 +381,136 @@ pub fn parse(ws: &Value, names: &Value, now: i64) -> Value {
         })
     });
 
+    // ---------- Invasionen ----------
+    // Fortschritt wie bei WFCD: (1 + Count/Goal) * 50 = Anteil der Angreifer
+    let reward_list = |r: &Value| -> Vec<Value> {
+        let counted = r["countedItems"].as_array().into_iter().flatten().map(|c| (s(&c["ItemType"]), c["ItemCount"].as_i64().unwrap_or(1)));
+        let single = r["items"].as_array().into_iter().flatten().map(|i| (s(i), 1));
+        counted
+            .chain(single)
+            .filter(|(p, _)| !p.is_empty())
+            .map(|(p, n)| json!({ "id": p, "name": item_name(names, &p), "count": n, "rare": !p.contains("/Research/") }))
+            .collect()
+    };
+    let invasions: Vec<Value> = list("Invasions")
+        .iter()
+        .filter(|x| !x["Completed"].as_bool().unwrap_or(false))
+        .filter_map(|x| {
+            let goal = x["Goal"].as_f64().filter(|g| *g > 0.0)?;
+            let count = x["Count"].as_f64().unwrap_or(0.0);
+            if count.abs() >= goal {
+                return None;
+            }
+            let completion = ((1.0 + count / goal) * 50.0).clamp(0.0, 100.0);
+            Some(json!({
+                "id": oid(x, || s(&x["Node"])),
+                "node": node(&x["Node"]),
+                "attacker": faction(&s(&x["Faction"])),
+                "defender": faction(&s(&x["DefenderFaction"])),
+                "attackerReward": reward_list(&x["AttackerReward"]),
+                "defenderReward": reward_list(&x["DefenderReward"]),
+                "completion": (completion * 10.0).round() / 10.0,
+                "activation": iso(ms(&x["Activation"])),
+            }))
+        })
+        .collect();
+
+    // ---------- Darvos Tagesangebot ----------
+    let deal = list("DailyDeals").iter().find(|d| ms(&d["Expiry"]) > now).map(|d| {
+        let id = s(&d["StoreItem"]);
+        json!({
+            "id": id.replacen("/Lotus/StoreItems/", "/Lotus/", 1),
+            "item": item_name(names, &id),
+            "price": d["SalePrice"], "original": d["OriginalPrice"], "discount": d["Discount"],
+            "sold": d["AmountSold"], "total": d["AmountTotal"],
+            "expiry": iso(ms(&d["Expiry"])),
+        })
+    });
+
+    // ---------- The Circuit (Duviri) ----------
+    let circuit = list("EndlessXpSchedule").iter().find(|c| ms(&c["Expiry"]) > now).map(|c| {
+        let pick = |cat: &str| -> Vec<String> {
+            c["CategoryChoices"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|x| x["Category"] == cat)
+                .and_then(|x| x["Choices"].as_array())
+                .into_iter()
+                .flatten()
+                .filter_map(|n| n.as_str().map(circuit_name))
+                .collect()
+        };
+        json!({ "normal": pick("EXC_NORMAL"), "hard": pick("EXC_HARD"), "expiry": iso(ms(&c["Expiry"])) })
+    });
+
+    // ---------- Archimedea (Deep / Temporal) ----------
+    let named = |key: &str| -> Value {
+        match lang(names, key) {
+            Some(e) => json!({ "name": e["value"], "desc": e["desc"].as_str().unwrap_or("") }),
+            None => json!({ "name": humanize(key, ""), "desc": "" }),
+        }
+    };
+    let archimedea: Vec<Value> = list("Conquests")
+        .iter()
+        .filter(|c| ms(&c["Expiry"]) > now)
+        .map(|c| {
+            let kind = match c["Type"].as_str() {
+                Some("CT_LAB") => "deep",
+                Some("CT_HEX") => "temporal",
+                _ => "other",
+            };
+            let missions: Vec<Value> = c["Missions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|m| {
+                    let diff = |t: &str| m["difficulties"].as_array().into_iter().flatten().find(|d| d["type"] == t).cloned().unwrap_or(Value::Null);
+                    let (normal, hard) = (diff("CD_NORMAL"), diff("CD_HARD"));
+                    let risks = |d: &Value| d["risks"].as_array().into_iter().flatten().filter_map(Value::as_str).map(named).collect::<Vec<_>>();
+                    let deviation = normal["deviation"].as_str().or(hard["deviation"].as_str()).map(named);
+                    json!({
+                        "missionType": mission(&m["missionType"], &Value::Null),
+                        "faction": faction(&s(&m["faction"])),
+                        "deviation": deviation,
+                        "risks": risks(&normal),
+                        "hardRisks": risks(&hard),
+                    })
+                })
+                .collect();
+            let variables: Vec<Value> = c["Variables"].as_array().into_iter().flatten().filter_map(Value::as_str).map(named).collect();
+            json!({ "kind": kind, "expiry": iso(ms(&c["Expiry"])), "missions": missions, "variables": variables })
+        })
+        .collect();
+
+    // ---------- Events (Gemeinschafts-Ziele) ----------
+    let events: Vec<Value> = list("Goals")
+        .iter()
+        .filter(|g| ms(&g["Expiry"]) > now)
+        .filter_map(|g| {
+            let name = lang(names, &s(&g["Desc"]))?["value"].as_str()?.to_string();
+            let goal = g["Goal"].as_f64().unwrap_or(0.0);
+            let progress = g["HealthPct"].as_f64().or_else(|| (goal > 0.0).then(|| g["Count"].as_f64().unwrap_or(0.0) / goal));
+            let node_id = s(&g["Node"]);
+            Some(json!({
+                "id": oid(g, || name.clone()),
+                "name": name,
+                "tooltip": lang(names, &s(&g["ToolTip"])).and_then(|e| e["value"].as_str()).unwrap_or(""),
+                "node": if node_id.is_empty() { Value::Null } else { json!(node(&g["Node"])) },
+                "progress": progress.map(|p| (p.clamp(0.0, 1.0) * 1000.0).round() / 10.0),
+                "rewards": reward_list(&g["Reward"]),
+                "activation": iso(ms(&g["Activation"])), "expiry": iso(ms(&g["Expiry"])),
+            }))
+        })
+        .collect();
+
     let time = ws["Time"].as_i64().map(|t| t * 1000).unwrap_or(now);
     json!({
+        "invasions": invasions,
+        "deal": deal,
+        "circuit": circuit,
+        "archimedea": archimedea,
+        "events": events,
         "time": iso(time),
         "earth": earth_cycle(now),
         "cetus": cetus,
@@ -366,6 +572,79 @@ fn baro_items(trader: &Value) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unknown_tau_nodes_and_missions_stay_readable() {
+        assert_eq!(unknown_node("TauNode155"), "Tau-System (155)");
+        assert_eq!(unknown_node("SolNode12"), "SolNode12");
+        assert_eq!(unknown_node("TauNode"), "TauNode");
+        assert_eq!(unknown_mission("MT_VOID_CASCADE"), "Void Cascade");
+        assert_eq!(unknown_mission("MT_RACKET"), "Racket");
+        assert_eq!(unknown_mission("<b>"), "<b>");
+        // Fissur auf einem unbekannten Tau-Knoten: lesbar statt Roh-ID
+        let ws = json!({ "ActiveMissions": [{ "_id": { "$oid": "a" }, "Node": "TauNode104", "MissionType": "MT_VOID_CASCADE", "Modifier": "VoidT6",
+            "Activation": { "$date": { "$numberLong": "0" } }, "Expiry": { "$date": { "$numberLong": "9999999999999" } } }] });
+        let w = parse(&ws, &json!({ "nodes": {}, "missions": {}, "sortie": {}, "challenges": {} }), 1000);
+        assert_eq!(w["fissures"][0]["node"], "Tau-System (104)");
+        assert_eq!(w["fissures"][0]["missionType"], "Void Cascade");
+        assert_eq!(w["fissures"][0]["tier"], "Omnia");
+    }
+
+    #[test]
+    fn invasions_deal_circuit_archimedea_and_events() {
+        let d = |n: i64| json!({ "$date": { "$numberLong": n.to_string() } });
+        let names = json!({ "nodes": {}, "missions": { "MT_DEFENSE": { "value": "Defense" } }, "sortie": {}, "lang": {
+            "/lotus/storeitems/types/recipes/components/orokincatalystblueprint": { "value": "Orokin Catalyst Blueprint" },
+            "/lotus/storeitems/types/items/miscitems/utilityunlocker": { "value": "Exilus Warframe Adapter" },
+            "/lotus/language/g1quests/heatfissureseventname": { "value": "Thermia Fractures" },
+            "lostintranslation": { "value": "Glyph Inflation", "desc": "Twice as many glyphs." },
+        } });
+        let ws = json!({
+            "Invasions": [
+                { "_id": { "$oid": "i1" }, "Node": "SolNode189", "Faction": "FC_CORPUS", "DefenderFaction": "FC_GRINEER", "Count": -28800, "Goal": 72000, "Completed": false,
+                  "AttackerReward": { "countedItems": [{ "ItemType": "/Lotus/Types/Recipes/Components/OrokinCatalystBlueprint", "ItemCount": 1 }] },
+                  "DefenderReward": { "countedItems": [{ "ItemType": "/Lotus/Types/Items/Research/EnergyComponent", "ItemCount": 3 }] }, "Activation": d(0) },
+                { "_id": { "$oid": "i2" }, "Node": "SolNode1", "Count": 5, "Goal": 5, "Completed": false },
+                { "_id": { "$oid": "i3" }, "Node": "SolNode2", "Count": 0, "Goal": 5, "Completed": true },
+            ],
+            "DailyDeals": [{ "StoreItem": "/Lotus/StoreItems/Types/Items/MiscItems/UtilityUnlocker", "SalePrice": 14, "OriginalPrice": 20, "Discount": 30, "AmountSold": 5, "AmountTotal": 125, "Expiry": d(9_999_999_999_999) }],
+            "EndlessXpSchedule": [{ "Expiry": d(9_999_999_999_999), "CategoryChoices": [
+                { "Category": "EXC_NORMAL", "Choices": ["Loki", "Mag"] }, { "Category": "EXC_HARD", "Choices": ["AckAndBrunt", "NamiSolo"] } ] }],
+            "Conquests": [{ "Type": "CT_LAB", "Expiry": d(9_999_999_999_999), "Variables": ["Gearless"], "Missions": [{ "faction": "FC_MITW", "missionType": "MT_DEFENSE",
+                "difficulties": [{ "type": "CD_NORMAL", "deviation": "LostInTranslation", "risks": ["AntiMaterialWeapons"] }, { "type": "CD_HARD", "deviation": "LostInTranslation", "risks": ["AntiMaterialWeapons", "Voidburst"] }] }] }],
+            "Goals": [
+                { "_id": { "$oid": "g1" }, "Desc": "/Lotus/Language/G1Quests/HeatFissuresEventName", "HealthPct": 0.14, "Expiry": d(9_999_999_999_999), "Activation": d(0),
+                  "Reward": { "items": ["/Lotus/StoreItems/Types/Items/MiscItems/UtilityUnlocker"] } },
+                { "Desc": "/Lotus/Language/Unknown", "Expiry": d(9_999_999_999_999) },
+            ],
+        });
+        let w = parse(&ws, &names, 1000);
+        let inv = w["invasions"].as_array().unwrap();
+        assert_eq!(inv.len(), 1, "fertige und abgeschlossene Invasionen fallen weg");
+        assert_eq!(inv[0]["attacker"], "Corpus");
+        assert_eq!(inv[0]["defender"], "Grineer");
+        assert_eq!(inv[0]["completion"], 30.0);
+        assert_eq!(inv[0]["attackerReward"][0]["name"], "Orokin Catalyst Blueprint");
+        assert_eq!(inv[0]["attackerReward"][0]["rare"], true);
+        assert_eq!(inv[0]["defenderReward"][0]["name"], "Energy Component");
+        assert_eq!(inv[0]["defenderReward"][0]["rare"], false);
+        assert_eq!(w["deal"]["item"], "Exilus Warframe Adapter");
+        assert_eq!(w["deal"]["id"], "/Lotus/Types/Items/MiscItems/UtilityUnlocker");
+        assert_eq!(w["circuit"]["normal"], json!(["Loki", "Mag"]));
+        assert_eq!(w["circuit"]["hard"], json!(["Ack & Brunt", "Nami Solo"]));
+        let a = &w["archimedea"][0];
+        assert_eq!(a["kind"], "deep");
+        assert_eq!(a["missions"][0]["missionType"], "Defense");
+        assert_eq!(a["missions"][0]["faction"], "The Murmur");
+        assert_eq!(a["missions"][0]["deviation"]["name"], "Glyph Inflation");
+        assert_eq!(a["missions"][0]["hardRisks"].as_array().unwrap().len(), 2);
+        assert_eq!(a["variables"][0]["name"], "Gearless");
+        let ev = w["events"].as_array().unwrap();
+        assert_eq!(ev.len(), 1, "Ziele ohne bekannten Namen werden nicht gezeigt");
+        assert_eq!(ev[0]["name"], "Thermia Fractures");
+        assert_eq!(ev[0]["progress"], 14.0);
+        assert_eq!(ev[0]["rewards"][0]["name"], "Exilus Warframe Adapter");
+    }
 
     #[test]
     fn baro_items_use_inventory_ids() {

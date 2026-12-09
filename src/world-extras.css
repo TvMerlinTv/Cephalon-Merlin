@@ -1,0 +1,206 @@
+/* Weltstatus: Invasionen, Darvo, Circuit, Archimedea, Events */
+.world-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.wx-box {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+}
+.wx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wx-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 2px 0;
+  cursor: pointer;
+  min-width: 0;
+}
+.wx-toggle h3 {
+  margin: 0;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wx-body {
+  margin-top: 8px;
+}
+.wx-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.wx-filter {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.wx-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wx-inv,
+.wx-event {
+  background: var(--bg-2);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.wx-inv-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.wx-inv-sides {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 5px 0;
+  font-size: 13px;
+}
+.wx-inv-sides > :last-child {
+  text-align: right;
+  justify-content: flex-end;
+}
+.wx-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wx-reward {
+  color: var(--muted);
+}
+.wx-reward.rare {
+  color: var(--warn);
+  font-weight: 600;
+}
+.wx-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--err) 45%, var(--bg-2));
+  overflow: hidden;
+}
+.wx-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-2);
+  border-radius: 3px;
+}
+.wx-bar-event {
+  background: var(--line);
+  margin-top: 6px;
+}
+.wx-bar-event > span {
+  background: var(--ok);
+}
+.wx-ev-rewards {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--warn);
+}
+.wx-deal {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wx-deal-price {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.wx-deal-price em {
+  font-style: normal;
+  color: var(--ok);
+  font-weight: 600;
+}
+.wx-soldout {
+  color: var(--err);
+}
+.wx-circuit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wx-chips,
+.wx-arch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+.wx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  cursor: default;
+}
+.wx-chip.done {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+}
+.wx-chip.sp {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--line));
+}
+.wx-chip.dev {
+  color: var(--accent-2);
+  border-color: color-mix(in srgb, var(--accent-2) 45%, var(--line));
+}
+.wx-arch {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wx-arch-row > small {
+  min-width: 82px;
+}
+.wx-arch-vars {
+  margin-top: 10px;
+}
+.wx-note {
+  margin: 8px 0 0;
+}
+/* Relikte pro Ära neben den Spalten */
+.fissure-owned {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.fissure-owned.has {
+  color: var(--ok);
+}
+.fissure-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 34px;
+}

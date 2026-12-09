@@ -35,6 +35,13 @@ export function countdown(iso, at = now()) {
 
 export const isLive = (r) => !!r && new Date(r.expiry).getTime() > now();
 
+/** Ären mit laufender Spalte (ohne Void-Stürme). Omnia-Spalten nehmen jede Ära außer Requiem. */
+export function fissureTiers(fissures, at) {
+  const set = new Set((fissures ?? []).filter((f) => !f.isStorm && new Date(f.expiry).getTime() > at).map((f) => f.tier));
+  if (set.has('Omnia')) for (const x of ['Lith', 'Meso', 'Neo', 'Axi']) set.add(x);
+  return set;
+}
+
 // ---------- Haken: { sortie: id|null, archon: id|null, nw: [challengeId] } ----------
 // Sortie/Archon merken sich die ID der erledigten Runde – kommt eine neue, ist der Haken von selbst weg.
 const EMPTY = { sortie: null, archon: null, nw: [] };
