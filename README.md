@@ -1,75 +1,225 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="Cephalon Merlin – Warframe companion" width="100%">
+  <img src="assets/banner.svg" alt="Cephalon Merlin – your arcane companion for Warframe" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/TvMerlinTv/Cephalon-Merlin/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/TvMerlinTv/Cephalon-Merlin?label=version&color=8b6dff&style=flat-square"></a>
-  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0f1219?style=flat-square&logo=windows">
-  <img alt="Portable" src="https://img.shields.io/badge/no%20install-portable%20.exe-1e4d36?style=flat-square">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-8d96ad?style=flat-square"></a>
+  <a href="https://github.com/TvMerlinTv/Cephalon-Merlin/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/TvMerlinTv/Cephalon-Merlin?label=version&style=for-the-badge&color=d9b45a&labelColor=0c0e13"></a>
+  <img alt="Windows 10 | 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-8b6dff?style=for-the-badge&logo=windows&logoColor=white&labelColor=0c0e13">
+  <img alt="Rust + Tauri" src="https://img.shields.io/badge/Rust-Tauri%202-8b6dff?style=for-the-badge&logo=rust&logoColor=white&labelColor=0c0e13">
+  <a href="https://github.com/TvMerlinTv/Cephalon-Merlin/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/TvMerlinTv/Cephalon-Merlin/total?style=for-the-badge&color=d9b45a&labelColor=0c0e13"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-8d96ad?style=for-the-badge&labelColor=0c0e13"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/TvMerlinTv/Cephalon-Merlin/releases/latest/download/Cephalon.Merlin.exe"><b>⬇&nbsp; Download Cephalon Merlin</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/TvMerlinTv/Cephalon-Merlin/releases">All versions</a>
-  &nbsp;·&nbsp;
-  <a href="#build-from-source">Source code</a>
+  <a href="https://github.com/TvMerlinTv/Cephalon-Merlin/releases/latest/download/Cephalon.Merlin.exe"><img src="assets/download.svg" alt="Download Cephalon Merlin for Windows" width="380"></a>
 </p>
 
----
+<p align="center">
+  <a href="https://github.com/TvMerlinTv/Cephalon-Merlin/releases">All versions</a> &nbsp;✦&nbsp;
+  <a href="#-getting-started">Getting started</a> &nbsp;✦&nbsp;
+  <a href="#-features">Features</a> &nbsp;✦&nbsp;
+  <a href="#-faq">FAQ</a> &nbsp;✦&nbsp;
+  <a href="#-build-from-source">Source code</a>
+</p>
 
-**Cephalon Merlin** is a free companion app for [Warframe](https://www.warframe.com) on PC.
-One click reads your inventory from the running game – then you see what you still need to master,
-which builds the community plays, which relics are worth opening, what your items sell for on
-warframe.market and when the next cycle changes. While you play, an overlay shows the rewards after
-fissure missions together with their platinum and ducat value.
+<p align="center"><img src="assets/divider.svg" width="70%" alt=""></p>
 
-## ✨ Features
+**Cephalon Merlin** is a free, open-source companion app for [Warframe](https://www.warframe.com) on PC.
+One click reads your inventory from the running game – then it shows you what you still need to master,
+which relics are worth cracking, what your items sell for on warframe.market and what's going on in the
+Origin System right now. While you play, an overlay shows the fissure rewards with their platinum and
+ducat value – right inside the game.
 
-| | Section | What it does |
-|:-:|---|---|
-| <img src="assets/icons/foundry.svg" width="20"> | **Foundry** | Every frame, weapon and companion with its components – see at a glance what you own, what's missing and what's tradeable. Shows what's currently building with a countdown and notifies you when it's done. |
-| <img src="assets/icons/mastery.svg" width="20"> | **Mastery Helper** | A **roadmap to your next Mastery Rank**: how much XP you still need, which items get you there fastest (starting with what you already own) and when it's time for your rank test. Plus a to-do list that shows which relics drop the parts you're missing. |
-| <img src="assets/icons/inventory.svg" width="20"> | **Inventory** | All your tradeable items – prime parts, mods, relics, arcanes – with live platinum prices, ducat value and the total worth of your account. Click an item to sell it: copy a ready-made WTS message or open it on warframe.market. |
-| <img src="assets/icons/relics.svg" width="20"> | **Relic Planner** | Expected platinum and ducats per opening for every relic you own, by refinement and squad size – so you know which ones are worth cracking. |
-| <img src="assets/icons/builds.svg" width="20"> | **Builds** | The most popular builds from overframe.gg with full mod layout, guide and mod prices. Save favorites and finish builds with a checklist. |
-| <img src="assets/icons/rivens.svg" width="20"> | **Rivens** | Your rivens with stats at rank 8, disposition, roll luck, kuva spent and what similar rivens sell for. |
-| <img src="assets/icons/market.svg" width="20"> | **Warframe Market** | Live buy and sell offers from players who are online right now, split by mod rank – copy the whisper message with one click. |
-| <img src="assets/icons/trade.svg" width="20"> | **Trading** | Finds your spare prime parts and duplicates: what's worth selling for platinum (with ready-made chat messages) and what to trade to Baro Ki'Teer for ducats. Set **price alerts** and get notified when someone sells an item below your price – or wants to buy it above it. |
-| <img src="assets/icons/stats.svg" width="20"> | **Statistics** | Charts of your platinum, credits, endo, ducats, kuva and more over time, plus a log of every fissure reward with average platinum per run. |
-| <img src="assets/icons/timer.svg" width="20"> | **Timers** | Day/night cycles, void fissures, void storms and Baro Ki'Teer – live, with optional Windows notifications. Plus today's sortie, the weekly archon hunt and nightwave challenges to tick off. |
-| <img src="assets/icons/overlay.svg" width="20"> | **In-game overlay** | After a fissure mission it shows the four rewards with platinum and ducat value right inside the game, and gives recommendations in the relic selection. |
+> [!TIP]
+> **New in 0.3.0 – the biggest update so far:** invasions, Darvo's deal, The Circuit, Deep and Temporal
+> Archimedea and events in the world state · relic counts next to every fissure · a customizable home page ·
+> toasts, more <kbd>Ctrl</kbd>+<kbd>K</kbd> actions and table export. Full support for **Update 45: The Tau**.
+> [Release notes →](https://github.com/TvMerlinTv/Cephalon-Merlin/releases/latest)
 
-The app is available in **English** and **German**.
+## ✦ Features
 
-## 🚀 Getting started
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="assets/icons/today.svg" width="40" align="left">
+<b>Today</b><br>
+<sub>Your start page: world cycles, sortie and archon hunt, foundry timers, nearly complete prime sets with their buy price, a farm plan, daily/weekly checklist and Baro's offer. Hide and reorder every card.</sub>
+</td>
+<td width="50%" valign="top">
+<img src="assets/icons/overlay.svg" width="40" align="left">
+<b>In-game overlay</b><br>
+<sub>After a fissure mission it shows the four rewards with platinum and ducat value, and recommends the best relic in the relic selection – including Omnia fissures. Never clicks in the game.</sub>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="assets/icons/world.svg" width="40" align="left">
+<b>World state</b><br>
+<sub>Cycles, void fissures with your relic count per era, void storms, Baro Ki'Teer, sortie, archon hunt, Nightwave, invasions, Darvo's deal, The Circuit, Deep/Temporal Archimedea and events – straight from the official world state.</sub>
+</td>
+<td valign="top">
+<img src="assets/icons/relics.svg" width="40" align="left">
+<b>Relic planner</b><br>
+<sub>Expected platinum and ducats per opening for every relic, by refinement and squad size. Shows which eras have an active fissure and what refining to Radiant is worth.</sub>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="assets/icons/mastery.svg" width="40" align="left">
+<b>Mastery helper</b><br>
+<sub>A roadmap to your next Mastery Rank: the XP you still need, the fastest items to level (starting with what you own) and when your rank test is due. Plus a to-do list with the relics that drop your missing parts.</sub>
+</td>
+<td valign="top">
+<img src="assets/icons/foundry.svg" width="40" align="left">
+<b>Foundry</b><br>
+<sub>Every frame, weapon and companion with its components – what you own, what's missing and what's tradeable. Running builds with a countdown and a notification when they're done.</sub>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="assets/icons/inventory.svg" width="40" align="left">
+<b>Inventory</b><br>
+<sub>Prime parts, mods, relics and arcanes with live platinum prices, ducat value and the worth of your account. Copy a WTS message, open an item on warframe.market or copy the whole list as a table.</sub>
+</td>
+<td valign="top">
+<img src="assets/icons/trade.svg" width="40" align="left">
+<b>Trading</b><br>
+<sub>Finds spare prime parts and duplicates: what to sell for platinum (with ready-made chat messages) and what to give Baro for ducats. Price alerts notify you when someone sells below or buys above your price.</sub>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="assets/icons/market.svg" width="40" align="left">
+<b>Warframe Market</b><br>
+<sub>Live buy and sell offers from players who are online right now, split by mod rank, with a 90-day price history – copy the whisper message with one click.</sub>
+</td>
+<td valign="top">
+<img src="assets/icons/rivens.svg" width="40" align="left">
+<b>Rivens</b><br>
+<sub>Your rivens with their stats at rank 8, roll luck, kuva spent and what similar rivens sell for – up to date with the Update 45 riven changes.</sub>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="assets/icons/builds.svg" width="40" align="left">
+<b>Builds</b><br>
+<sub>Popular builds from overframe.gg with the full mod layout, guide and mod prices. Save favorites and finish builds with a checklist.</sub>
+</td>
+<td valign="top">
+<img src="assets/icons/stats.svg" width="40" align="left">
+<b>Statistics</b><br>
+<sub>Charts of platinum, credits, endo, ducats, kuva and more over time, and a log of every fissure reward with the average platinum per run.</sub>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="assets/icons/alerts.svg" width="40" align="left">
+<b>Notifications</b><br>
+<sub>Windows notifications (and optionally Discord) for cycle changes, Baro, new sorties and archon hunts, valuable invasions, finished foundry builds and price alerts.</sub>
+</td>
+<td valign="top">
+<img src="assets/icons/sparkles.svg" width="40" align="left">
+<b>Made to feel good</b><br>
+<sub>Eight themes including the black-and-gold <b>Arcane</b> look, English and German, Discord Rich Presence, backups, built-in diagnostics and automatic updates.</sub>
+</td>
+</tr>
+</table>
+
+<p align="center"><img src="assets/divider.svg" width="70%" alt=""></p>
+
+## ✦ Getting started
 
 1. **[Download Cephalon Merlin.exe](https://github.com/TvMerlinTv/Cephalon-Merlin/releases/latest/download/Cephalon.Merlin.exe)** and put it anywhere, e.g. on your desktop – no installation needed.
 2. Start Warframe and log in.
-3. In Cephalon Merlin, click **“Sync with game”** in the top left.
-4. For the overlay, set Warframe to **“Borderless Fullscreen”** (Options → Display).
+3. In Cephalon Merlin, click **“Sync with game”** in the top left (or press <kbd>F5</kbd>).
+4. For the overlay, set Warframe to **“Borderless Fullscreen”** (Options → Display). You can test it any time under Settings → Overlays.
 
 > [!NOTE]
 > The .exe is not code-signed, so Windows SmartScreen may warn you on first launch:
 > click **“More info” → “Run anyway”**.
 
-<a id="build-from-source"></a>
+### Keyboard shortcuts
 
-## 🛠️ Build from source
+| Keys | Action |
+| --- | --- |
+| <kbd>Ctrl</kbd> + <kbd>K</kbd> | Search pages, items and actions (theme, language, overlay test …) |
+| <kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>9</kbd> | Switch pages in sidebar order |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd> | Jump to the page's search field |
+| <kbd>Alt</kbd> + <kbd>←</kbd> / mouse back button | Previous page |
+| <kbd>F5</kbd> | Sync with the game |
+| <kbd>Ctrl</kbd> + <kbd>,</kbd> | Settings |
 
-Cephalon Merlin is open source (MIT). Since **v0.2.0** it is written in **Rust** with [Tauri 2](https://tauri.app) and a **SolidJS** UI:
-game sync, screen capture + OCR for the overlay, the warframe.market request queue and all background jobs run natively in Rust,
-the UI uses the WebView2 that ships with Windows. That makes the download ~5.6 MB instead of ~70 MB, with less RAM and a faster start.
+<p align="center"><img src="assets/divider.svg" width="70%" alt=""></p>
+
+## ✦ Safe by design
+
+<img src="assets/icons/privacy.svg" width="40" align="left">
+
+Cephalon Merlin **only reads** – it never changes anything in the game and never clicks for you. To load your
+inventory it reads the session token of the running game and makes the same single request the game makes
+itself; the token is never saved, logged or shared. The overlay recognizes text on screen locally on your PC.
+All your data stays in `%APPDATA%\Cephalon Merlin RS`.
+
+<sub>Reading game data is not officially approved by Digital Extremes, and no third-party tool is guaranteed to be ban-safe. If in doubt, check DE's terms of service.</sub>
+
+<p align="center"><img src="assets/divider.svg" width="70%" alt=""></p>
+
+## ✦ FAQ
+
+<details>
+<summary><b>Syncing with the game doesn't work</b></summary>
+
+Warframe has to be running and you have to be logged in. If it still fails, enter a loading screen
+once (e.g. start a mission or go to the dojo) and sync again. If Warframe runs as administrator,
+Cephalon Merlin has to as well. Help / Info → Diagnostics shows what's missing.
+</details>
+
+<details>
+<summary><b>The overlay doesn't show up in the game</b></summary>
+
+Set Warframe to “Borderless Fullscreen” – Windows can't draw windows on top of exclusive fullscreen.
+Check Settings → Overlays that the overlay is turned on, and use the test buttons there to see it without playing.
+</details>
+
+<details>
+<summary><b>How do I get updates?</b></summary>
+
+Automatically: Cephalon Merlin checks for a new version on start and every few hours – or right away via
+<kbd>Ctrl</kbd>+<kbd>K</kbd> → “Check for updates”. When one is available, “Update x.y.z” appears in the title bar;
+one click downloads it and restarts the app. Your settings and data stay as they are.
+</details>
+
+<details>
+<summary><b>Where is my data stored? Can I back it up?</b></summary>
+
+Everything stays on your PC in `%APPDATA%\Cephalon Merlin RS` (Help / Info → “Open data folder”).
+Settings → General → Data saves and restores a backup file. Deleting the folder resets Cephalon Merlin.
+</details>
+
+<details>
+<summary><b>Is it really free?</b></summary>
+
+Yes. No ads, no account, no tracking. The code is MIT-licensed and right here in this repository.
+</details>
+
+<p align="center"><img src="assets/divider.svg" width="70%" alt=""></p>
+
+## ✦ Build from source
+
+Since **v0.2.0** Cephalon Merlin is written in **Rust** with [Tauri 2](https://tauri.app) and a **SolidJS** UI:
+game sync, screen capture + OCR for the overlay, the warframe.market request queue and all background jobs run
+natively in Rust; the UI uses the WebView2 that ships with Windows. The download is about 6 MB, it starts fast
+and needs little RAM.
 
 Requirements (Windows 10/11): [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs) stable (MSVC toolchain),
-Visual Studio 2022 Build Tools with "Desktop development with C++", WebView2 (preinstalled on Windows 11).
+Visual Studio 2022 Build Tools with “Desktop development with C++”, WebView2 (preinstalled on Windows 11).
 
 ```bash
 git clone https://github.com/TvMerlinTv/Cephalon-Merlin.git
 cd Cephalon-Merlin
 npm install
 npm run app        # tauri dev with hot reload
+npm test           # UI tests (vitest)
 npx tauri build    # release build in src-tauri/target/release/
 ```
 
@@ -79,71 +229,29 @@ and therefore not part of this repository; without it the app works, builds just
 
 | Folder | Content |
 | --- | --- |
-| `src-tauri/` | Rust backend: game sync, overlay + OCR, world state, auto-sync, alerts, Discord, updater, settings |
+| `src-tauri/` | Rust backend: game sync, overlay + OCR, world state, notifications, auto-sync, alerts, Discord, updater, backups |
 | `src/` | SolidJS UI (pages, components, `lib/` for data and helpers) |
 | `scripts/` | Preview build helper |
+| `assets/` | Images for this page |
 | `legacy-electron/` | The previous Electron version (v0.1.x), kept for reference |
-
-Your data lives in `%APPDATA%\Cephalon Merlin RS`; on first start it is copied over from the 0.1.x folder `%APPDATA%\Cephalon Merlin`.
 
 Pull requests and issues are welcome.
 
-## ❓ FAQ
+## ✦ Data sources
 
-<details>
-<summary><b>Syncing with the game doesn't work</b></summary>
-
-Warframe has to be running and you have to be logged in. If it still fails, enter a loading screen
-once (e.g. start a mission or go to the dojo) and sync again. If Warframe runs as administrator,
-Cephalon Merlin has to as well.
-</details>
-
-<details>
-<summary><b>The overlay doesn't show up in the game</b></summary>
-
-Set Warframe to “Borderless Fullscreen”. Windows can't draw windows on top of exclusive fullscreen.
-Also check Settings → Overlays to make sure the overlay is turned on.
-</details>
-
-<details>
-<summary><b>How do I get updates?</b></summary>
-
-Automatically: Cephalon Merlin checks for a new version on start and every few hours – or right
-away via Help / Info → “Check for updates”. When one is available, “Update x.y.z” appears in the
-title bar; one click on “Update now” downloads it and restarts the app. Your settings and data stay
-as they are.
-</details>
-
-<details>
-<summary><b>What does Cephalon Merlin read from the game?</b></summary>
-
-Cephalon Merlin only reads and never changes anything in the game. To get your inventory it reads
-the session token from the running game and uses it to load your inventory from Digital Extremes
-once – the same request the game makes itself. The token is never saved, shown or shared. The
-overlay reads the screen with text recognition and never clicks anything in the game.
-
-Reading game data is not officially approved by Digital Extremes, and no third-party tool is
-guaranteed to be ban-safe. If in doubt, check DE's terms of service.
-</details>
-
-<details>
-<summary><b>Where is my data stored?</b></summary>
-
-Everything stays on your PC in `%APPDATA%\Cephalon Merlin` (button “Open data folder” under
-Help / Info). Deleting that folder resets Cephalon Merlin.
-</details>
-
-## 🙏 Data sources
-
-[warframe.market](https://warframe.market) (prices, riven auctions) ·
+[Official Warframe world state](https://www.warframe.com) (world state) ·
+[warframe.market](https://warframe.market) (prices, riven auctions, price history) ·
 [overframe.gg](https://overframe.gg) (builds) ·
-[warframestat.us](https://hub.warframestat.us) (world state, set prices) ·
 [WFCD/warframe-items](https://github.com/WFCD/warframe-items) (item database, drops) ·
-[WFCD/warframe-worldstate-data](https://github.com/WFCD/warframe-worldstate-data) ·
+[WFCD/warframe-worldstate-data](https://github.com/WFCD/warframe-worldstate-data) (names) ·
 [warframe-public-export-plus](https://github.com/calamity-inc/warframe-public-export-plus) (riven data) ·
+[warframestat.us](https://hub.warframestat.us) (set prices) ·
 [Warframe Wiki](https://wiki.warframe.com)
 
----
+<p align="center"><img src="assets/divider.svg" width="70%" alt=""></p>
 
-<sub>Released under the [MIT License](LICENSE). Cephalon Merlin is a fan project and is not affiliated with Digital Extremes. Warframe and all
-related names and images are property of Digital Extremes Ltd.</sub>
+<p align="center">
+  <img src="assets/icon.png" width="56" alt=""><br>
+  <sub>Released under the <a href="LICENSE">MIT License</a>. Cephalon Merlin is a fan project and is not affiliated with Digital Extremes.<br>
+  Warframe and all related names and images are property of Digital Extremes Ltd.</sub>
+</p>

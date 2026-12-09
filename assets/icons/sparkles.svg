@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3a1"/><stop offset="0.55" stop-color="#d9b45a"/><stop offset="1" stop-color="#a8812f"/></linearGradient><linearGradient id="goldU" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="24"><stop offset="0" stop-color="#f6e3a1"/><stop offset="0.55" stop-color="#d9b45a"/><stop offset="1" stop-color="#a8812f"/></linearGradient><radialGradient id="bg" cx="0.5" cy="0.35" r="0.7"><stop offset="0" stop-color="#2a1d5c"/><stop offset="1" stop-color="#05040a"/></radialGradient></defs>
+<circle cx="24" cy="24" r="22.5" fill="url(#bg)"/>
+<circle cx="24" cy="24" r="22.5" fill="none" stroke="url(#gold)" stroke-width="1.6"/>
+<circle cx="24" cy="24" r="19" fill="none" stroke="#d9b45a" stroke-opacity="0.35" stroke-width="0.8" stroke-dasharray="1.5 3"/>
+<g transform="translate(12 12)" fill="none" stroke="url(#goldU)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></g>
+</svg>

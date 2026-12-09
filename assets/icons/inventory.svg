@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8b6dff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3a1"/><stop offset="0.55" stop-color="#d9b45a"/><stop offset="1" stop-color="#a8812f"/></linearGradient><linearGradient id="goldU" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="24"><stop offset="0" stop-color="#f6e3a1"/><stop offset="0.55" stop-color="#d9b45a"/><stop offset="1" stop-color="#a8812f"/></linearGradient><radialGradient id="bg" cx="0.5" cy="0.35" r="0.7"><stop offset="0" stop-color="#2a1d5c"/><stop offset="1" stop-color="#05040a"/></radialGradient></defs>
+<circle cx="24" cy="24" r="22.5" fill="url(#bg)"/>
+<circle cx="24" cy="24" r="22.5" fill="none" stroke="url(#gold)" stroke-width="1.6"/>
+<circle cx="24" cy="24" r="19" fill="none" stroke="#d9b45a" stroke-opacity="0.35" stroke-width="0.8" stroke-dasharray="1.5 3"/>
+<g transform="translate(12 12)" fill="none" stroke="url(#goldU)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></g>
+</svg>
